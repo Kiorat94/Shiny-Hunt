@@ -6,7 +6,7 @@
   <title>Ruleta Editable</title>
 
   <!-- Librería para leer XLSX -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 
   <style>
     body {
@@ -27,6 +27,7 @@
       justify-content: center;
       align-items: flex-start;
       gap: 30px;
+      flex-wrap: wrap;
       margin-top: 30px;
       padding: 20px;
     }
@@ -42,8 +43,9 @@
       height: 0;
       border-left: 15px solid transparent;
       border-right: 15px solid transparent;
-      border-bottom: 30px solid red;
-      margin: 0 auto 10px auto;
+      border-top: 30px solid red;
+      margin: 0 auto -8px auto;
+      position: relative;
     }
 
     button {
@@ -55,6 +57,11 @@
       background: #00c853;
       color: white;
       font-weight: bold;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
     }
 
     button:hover {
@@ -145,6 +152,22 @@
       text-align: center;
       margin-bottom: 10px;
     }
+
+    .zona { position: relative; }
+    #confeti {
+      position: fixed; inset: 0; width: 100vw; height: 100vh;
+      background: none; border: none; border-radius: 0;
+      pointer-events: none; z-index: 20;
+    }
+    #ventana {
+      display: none; position: absolute; left: 50%; top: 215px; z-index: 10;
+      width: 300px; box-sizing: border-box; padding: 20px; text-align: center;
+      background: #1e1e1e; border: 3px solid #FFD700; border-radius: 16px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.7); transform: translate(-50%, -50%);
+    }
+    #ventana.visible { display: block; animation: aparecer 0.35s ease-out; }
+    @keyframes aparecer { from { transform: translate(-50%, -50%) scale(0.3); opacity: 0; } }
+    #nombreGanador { font-size: 30px; font-weight: bold; margin: 10px 0 18px; overflow-wrap: anywhere; }
   </style>
 </head>
 <body>
@@ -153,11 +176,17 @@
 
   <div class="contenedor">
     
-    <div>
+    <div class="zona">
+      <div id="ventana">
+        <div>🎉 ¡Ganador! 🎉</div>
+        <div id="nombreGanador"></div>
+        <button onclick="cerrarVentana()">Cerrar</button>
+      </div>
       <div class="flecha"></div>
       <canvas id="ruleta" width="400" height="400"></canvas>
       <br><br>
       <div style="text-align:center;">
+        <button onclick="mezclar()">🔀 MEZCLAR</button>
         <button id="btnGirar" onclick="girar()">GIRAR</button>
       </div>
       <div id="resultado"></div>
@@ -184,11 +213,13 @@
 
   </div>
 
+  <canvas id="confeti"></canvas>
+
   <script>
     const canvas = document.getElementById("ruleta");
     const ctx = canvas.getContext("2d");
 
-    let nombres = ["Name",];
+    let nombres = [];
 
     const coloresBase = [
       "#FFD700", "#FF5252", "#40C4FF", "#69F0AE", "#B388FF",
@@ -203,11 +234,23 @@
     let girando = false;
 
     function obtenerColores() {
-      return nombres.map((_, i) => coloresBase[i % coloresBase.length]);
+      return nombres.map((_, i) => {
+        // Evita que el último y el primero queden del mismo color
+        const chocan = i === nombres.length - 1 && i > 0 && i % coloresBase.length === 0;
+        return coloresBase[chocan ? 1 : i % coloresBase.length];
+      });
     }
 
     function dibujarRuleta() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (nombres.length === 0) {
+        ctx.fillStyle = "white";
+        ctx.font = "bold 18px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("Agrega nombres para jugar", centroX, centroY);
+        return;
+      }
 
       const anguloPorSeccion = (2 * Math.PI) / nombres.length;
       const colores = obtenerColores();
@@ -228,8 +271,16 @@
         ctx.rotate(inicio + anguloPorSeccion / 2);
         ctx.textAlign = "right";
         ctx.fillStyle = "black";
-        ctx.font = "bold 16px Arial";
-        ctx.fillText(nombres[i], radio - 15, 8);
+        // La letra se achica cuando hay muchos nombres y se cortan los largos
+        const tam = Math.max(8, Math.min(16, radio * anguloPorSeccion * 0.6));
+        ctx.font = `bold ${tam}px Arial`;
+        ctx.textBaseline = "middle";
+        let texto = nombres[i];
+        if (ctx.measureText(texto).width > radio - 40) {
+          while (ctx.measureText(texto + "…").width > radio - 40) texto = texto.slice(0, -1);
+          texto += "…";
+        }
+        ctx.fillText(texto, radio - 15, 0);
         ctx.restore();
       }
     }
@@ -238,16 +289,88 @@
       return Math.floor(Math.random() * nombres.length);
     }
 
+    // ---------- Sonido (generado por el navegador) ----------
+    let audio = null;
+
+    function tono(frecuencia, duracion, espera = 0, tipo = "triangle", volumen = 0.2) {
+      if (!audio) return;
+      const inicio = audio.currentTime + espera;
+      const oscilador = audio.createOscillator();
+      const ganancia = audio.createGain();
+      oscilador.type = tipo;
+      oscilador.frequency.value = frecuencia;
+      ganancia.gain.setValueAtTime(volumen, inicio);
+      ganancia.gain.exponentialRampToValueAtTime(0.001, inicio + duracion);
+      oscilador.connect(ganancia).connect(audio.destination);
+      oscilador.start(inicio);
+      oscilador.stop(inicio + duracion);
+    }
+
+    // ---------- Ventana y confeti ----------
+    const lienzo = document.getElementById("confeti");
+    const tinta = lienzo.getContext("2d");
+    let animacionConfeti = null;
+
+    function lanzarConfeti() {
+      cancelAnimationFrame(animacionConfeti);
+      lienzo.width = window.innerWidth;
+      lienzo.height = window.innerHeight;
+      const papeles = Array.from({ length: 180 }, () => ({
+        x: Math.random() * lienzo.width,
+        y: -Math.random() * lienzo.height,
+        vx: Math.random() * 2 - 1,
+        vy: 3 + Math.random() * 4,
+        giro: Math.random() * Math.PI,
+        color: coloresBase[Math.floor(Math.random() * coloresBase.length)]
+      }));
+      const fin = performance.now() + 5000;
+
+      function caer(ahora) {
+        tinta.clearRect(0, 0, lienzo.width, lienzo.height);
+        if (ahora > fin) return;
+        for (const p of papeles) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.giro += 0.1;
+          tinta.save();
+          tinta.translate(p.x, p.y);
+          tinta.rotate(p.giro);
+          tinta.fillStyle = p.color;
+          tinta.fillRect(-5, -3, 10, 6);
+          tinta.restore();
+        }
+        animacionConfeti = requestAnimationFrame(caer);
+      }
+      animacionConfeti = requestAnimationFrame(caer);
+    }
+
+    function mostrarGanador(nombre) {
+      document.getElementById("nombreGanador").textContent = nombre;
+      document.getElementById("ventana").classList.add("visible");
+      [523, 659, 784, 1047].forEach((f, i) => tono(f, 0.4, i * 0.12));
+      lanzarConfeti();
+    }
+
+    function cerrarVentana() {
+      document.getElementById("ventana").classList.remove("visible");
+      cancelAnimationFrame(animacionConfeti);
+      tinta.clearRect(0, 0, lienzo.width, lienzo.height);
+    }
+
     function girar() {
       if (girando) return;
-      if (nombres.length < 1) {
-        alert("Agrega al menos 1 nombres para girar.");
+      if (nombres.length < 2) {
+        alert("Agrega al menos 2 nombres para girar.");
         return;
       }
 
       girando = true;
+      cerrarVentana();
+      const Contexto = window.AudioContext || window.webkitAudioContext;
+      if (Contexto) { audio = audio || new Contexto(); audio.resume(); }
+      let sectorAnterior = null;
       document.getElementById("resultado").innerText = "";
-      document.getElementById("btnGirar").disabled = true;
+      bloquear(true);
 
       const anguloPorSeccion = (2 * Math.PI) / nombres.length;
 
@@ -286,16 +409,79 @@
 
         dibujarRuleta();
 
+        // Un "tic" cada vez que un nombre pasa por la flecha
+        const sector = Math.floor((-Math.PI / 2 - anguloActual) / anguloPorSeccion);
+        if (sectorAnterior !== null && sector !== sectorAnterior) tono(900, 0.04, 0, "square", 0.08);
+        sectorAnterior = sector;
+
         if (t < 1) {
           requestAnimationFrame(animar);
         } else {
           girando = false;
-          document.getElementById("btnGirar").disabled = false;
+          bloquear(false);
           document.getElementById("resultado").innerText = "Ganador: " + ganador;
+          mostrarGanador(ganador);
         }
       }
 
       requestAnimationFrame(animar);
+    }
+
+    // ---------- Nombres parecidos ----------
+    // Sin mayúsculas, tildes, números ni símbolos
+    function partes(nombre) {
+      const base = nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const palabras = base.split(/[^a-z]+/).filter(Boolean);
+      return { todo: palabras.join("") || base, primera: palabras[0] || base };
+    }
+
+    // ¿Se diferencian en una sola letra?
+    function unaLetra(a, b) {
+      if (Math.abs(a.length - b.length) > 1) return false;
+      let i = 0;
+      while (i < a.length && a[i] === b[i]) i++;
+      return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
+    }
+
+    function parecidos(a, b) {
+      const x = partes(a), y = partes(b);
+      if (x.todo === y.todo || x.primera === y.primera) return true;
+      if (Math.min(x.todo.length, y.todo.length) < 4) return false;
+      return x.todo.startsWith(y.todo) || y.todo.startsWith(x.todo) || unaLetra(x.todo, y.todo);
+    }
+
+    function agrupar(lista) {
+      let grupos = [];
+      for (const nombre of lista) {
+        const afines = grupos.filter(g => g.some(n => parecidos(n, nombre)));
+        const nuevo = afines.flat().concat(nombre);
+        const posicion = afines.length ? grupos.indexOf(afines[0]) : grupos.length;
+        grupos.splice(posicion, 0, nuevo);
+        grupos = grupos.filter(g => !afines.includes(g));
+      }
+      return grupos;
+    }
+
+    function revolver(lista) {
+      for (let i = lista.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [lista[i], lista[j]] = [lista[j], lista[i]];
+      }
+      return lista;
+    }
+
+    // Mezcla todos los nombres al azar
+    function mezclar() {
+      if (girando) return;
+      cerrarVentana();
+      revolver(nombres);
+      document.getElementById("resultado").innerText = "";
+      actualizarLista();
+    }
+
+    // Mientras gira no se puede cambiar la lista
+    function bloquear(si) {
+      document.querySelectorAll("button, input").forEach(el => el.disabled = si);
     }
 
     function eliminarRepetidos(lista) {
@@ -303,7 +489,7 @@
       const resultado = [];
 
       for (let nombre of lista) {
-        if (!nombre) continue;
+        if (nombre === undefined || nombre === null) continue;
 
         let limpio = String(nombre).trim();
         if (limpio === "") continue;
@@ -352,25 +538,31 @@
         return;
       }
 
+      if (girando) return;
+      if (nombres.some(n => n.toLowerCase() === nombre.toLowerCase())) {
+        alert("Ese nombre ya está en la ruleta.");
+        return;
+      }
       nombres.push(nombre);
-      nombres = eliminarRepetidos(nombres);
+      nombres = agrupar(nombres).flat();
 
       input.value = "";
       actualizarLista();
     }
 
     function eliminarNombre(index) {
-      if (nombres.length <= 1) {
-        alert("Debe haber al menos 1 nombres en la ruleta.");
-        return;
-      }
-
       nombres.splice(index, 1);
+      document.getElementById("resultado").innerText = "";
       actualizarLista();
     }
 
     async function cargarXLSX() {
       const inputArchivo = document.getElementById("archivo");
+
+      if (typeof XLSX === "undefined") {
+        alert("No se pudo cargar el lector de Excel. Revisa tu internet y recarga la página.");
+        return;
+      }
 
       if (!inputArchivo.files.length) {
         alert("Selecciona un archivo XLSX primero.");
@@ -382,8 +574,13 @@
 
       reader.onload = function(e) {
         const data = new Uint8Array(e.target.result);
-
-        const workbook = XLSX.read(data, { type: "array" });
+        let workbook;
+        try {
+          workbook = XLSX.read(data, { type: "array" });
+        } catch (error) {
+          alert("No se pudo leer el archivo. Revisa que sea un .xlsx válido.");
+          return;
+        }
 
         // Primera hoja
         const nombreHoja = workbook.SheetNames[0];
@@ -393,7 +590,7 @@
         const filas = XLSX.utils.sheet_to_json(hoja, { header: 1 });
 
         // Tomar primera columna
-        let lista = filas.map(fila => fila[1]);
+        let lista = filas.map(fila => fila[0]);
 
         lista = eliminarRepetidos(lista);
 
@@ -402,7 +599,8 @@
           return;
         }
 
-        nombres = lista;
+        nombres = agrupar(lista).flat();
+        document.getElementById("resultado").innerText = "";
         actualizarLista();
         alert("XLSX cargado correctamente. Nombres únicos: " + nombres.length);
       };
