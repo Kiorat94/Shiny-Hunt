@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Sonando ahora</title>
+<style>
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;font-family:"Segoe UI",Arial,sans-serif}
+  .card{position:fixed;left:0;top:0;width:620px;height:220px;box-sizing:border-box;
+    display:flex;align-items:center;gap:14px;padding:8px;transform-origin:0 0;
+    background:linear-gradient(180deg,#123a66,#0a2445);border:2px solid #3fa9e8;border-radius:12px;
+    box-shadow:inset 0 0 18px rgba(63,169,232,.35);color:#fff}
+  .video{width:356px;height:200px;flex:none;border-radius:8px;overflow:hidden;background:#061a33}
+  #setup{position:absolute;inset:0;display:none;flex-direction:column;justify-content:center;align-items:center;
+    gap:12px;padding:20px;border-radius:10px;background:#0a2445}
+  #setup.on{display:flex}
+  #link{width:100%;box-sizing:border-box;padding:10px;font-size:16px;border-radius:6px;border:1px solid #3fa9e8;
+    background:#061a33;color:#fff}
+  button{cursor:pointer;border:0;border-radius:6px;background:#3fa9e8;color:#04182f;font-weight:700;padding:7px 14px}
+  .buttons{display:flex;gap:6px;margin-top:10px;opacity:0;transition:opacity .2s}
+  .card:hover .buttons{opacity:1}
+  #msg{font-size:13px;color:#b9d8f2}
+  .info{flex:1;min-width:0}
+  .label{font-size:14px;font-weight:700;letter-spacing:1.5px;color:#5cc8ff}
+  .window{overflow:hidden;white-space:nowrap}
+  #title{display:inline-block;font-size:24px;font-weight:800}
+  #title.scroll{animation:scroll var(--t) linear infinite alternate}
+  @keyframes scroll{0%,15%{transform:translateX(0)}85%,100%{transform:translateX(var(--d))}}
+  #author{font-size:15px;color:#b9d8f2;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .bar{height:5px;margin-top:6px;background:#061a33;border-radius:3px;overflow:hidden}
+  #fill{height:100%;width:0;background:#3fc4ff}
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="video"><div id="yt"></div></div>
+  <div class="info">
+    <div class="label">♪ SONANDO AHORA</div>
+    <div class="window"><span id="title">Cargando...</span></div>
+    <div id="author"></div>
+    <div class="bar"><div id="fill"></div></div>
+    <div class="buttons">
+      <button id="pause">⏯</button><button id="next">⏭</button><button id="change">Cambiar lista</button>
+    </div>
+  </div>
+  <form id="setup">
+    <div class="label">♪ PEGA EL LINK DE TU PLAYLIST</div>
+    <input id="link" placeholder="https://www.youtube.com/playlist?list=..." autocomplete="off">
+    <button>Reproducir</button>
+    <div id="msg"></div>
+  </form>
+</div>
+<script>
+// ====== CONFIGURACIÓN ======
+let VOLUMEN = 50;                        // 0 a 100
+let ALEATORIO = false;
+// ===========================
+
+const listId = text => (text.match(/[?&]list=([\w-]+)/) || text.match(/^\s*((?:PL|OL|UU|FL)[\w-]+)\s*$/) || [])[1];
+let saved = "";
+try { saved = localStorage.getItem("playlist") || ""; } catch (e) {}
+const PLAYLIST = listId(location.search) || saved;
+
+const $ = id => document.getElementById(id);
+let player, lastId = "";
+
+function fit(){ $("card").style.transform = `scale(${Math.min(innerWidth/620, innerHeight/220)})`; }
+addEventListener("resize", fit); fit();
+
+function setTitle(text){
+  const el = $("title");
+  el.classList.remove("scroll");
+  el.textContent = text;
+  const extra = el.offsetWidth - el.parentElement.clientWidth;
+  if (extra > 0){
+    el.style.setProperty("--d", `-${extra}px`);
+    el.style.setProperty("--t", `${Math.max(6, extra/25)}s`);
+    el.classList.add("scroll");
+  }
+}
+
+function update(){
+  if (!player || !player.getVideoData) return;
+  const d = player.getVideoData();
+  if (d && d.video_id && d.title && d.video_id !== lastId){
+    lastId = d.video_id;
+    setTitle(d.title);
+    $("author").textContent = (d.author || "").replace(/ - Topic$/, "");
+  }
+  const total = player.getDuration();
+  $("fill").style.width = total ? (100 * player.getCurrentTime() / total) + "%" : "0";
+}
+
+window.onYouTubeIframeAPIReady = () => {
+  player = new YT.Player("yt", {
+    width: 356, height: 200,
+    playerVars: { listType: "playlist", list: PLAYLIST, autoplay: 1, controls: 0, playsinline: 1 },
+    events: {
+      onReady: () => {
+        player.setVolume(VOLUMEN);
+        player.setLoop(true);
+        setTimeout(() => {
+          if (ALEATORIO){ player.setShuffle(true); player.playVideoAt(0); }
+          else player.playVideo();
+        }, 1000);
+        setInterval(update, 500);
+      },
+      onError: e => {
+        if (e.data === 153 || location.protocol === "file:"){
+          setTitle("Abre con INICIAR.bat");
+          $("author").textContent = "y usa http://localhost:8777";
+          return;
+        }
+        setTitle("Saltando tema (error " + e.data + ")");
+        lastId = "";
+        setTimeout(() => player.nextVideo(), 2000);
+      }
+    }
+  });
+};
+
+$("setup").onsubmit = e => {
+  e.preventDefault();
+  const id = listId($("link").value);
+  if (!id){ $("msg").textContent = "Ese link no tiene una playlist (debe incluir list=)"; return; }
+  if (id.startsWith("RD")){ $("msg").textContent = "Ese es un Mix automático. Crea tu propia playlist y pega ese link."; return; }
+  try { localStorage.setItem("playlist", id); } catch (err) {}
+  location.href = location.pathname + "?list=" + id;
+};
+$("change").onclick = () => $("setup").classList.add("on");
+$("next").onclick = () => player.nextVideo();
+$("pause").onclick = () => player.getPlayerState() === 1 ? player.pauseVideo() : player.playVideo();
+
+if (!PLAYLIST){
+  $("setup").classList.add("on");
+} else {
+  const s = document.createElement("script");
+  s.src = "https://www.youtube.com/iframe_api";
+  document.head.appendChild(s);
+}
+</script>
+</body>
+</html>
