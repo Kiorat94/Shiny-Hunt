@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Ruleta Editable</title>
+
+  <!-- Librería para leer XLSX -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #111;
+      color: white;
+      margin: 0;
+      padding: 0;
+    }
+
+    h1 {
+      text-align: center;
+      margin-top: 20px;
+    }
+
+    .contenedor {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 30px;
+      margin-top: 30px;
+      padding: 20px;
+    }
+
+    canvas {
+      background: #222;
+      border-radius: 50%;
+      border: 5px solid white;
+    }
+
+    .flecha {
+      width: 0;
+      height: 0;
+      border-left: 15px solid transparent;
+      border-right: 15px solid transparent;
+      border-bottom: 30px solid red;
+      margin: 0 auto 10px auto;
+    }
+
+    button {
+      padding: 10px 20px;
+      font-size: 16px;
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      background: #00c853;
+      color: white;
+      font-weight: bold;
+    }
+
+    button:hover {
+      background: #00a844;
+    }
+
+    #resultado {
+      margin-top: 15px;
+      font-size: 20px;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    .panel {
+      width: 340px;
+      background: #1e1e1e;
+      border-radius: 12px;
+      padding: 15px;
+      border: 2px solid #333;
+    }
+
+    .panel h2 {
+      margin-top: 0;
+      text-align: center;
+    }
+
+    .panel input[type="text"] {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: none;
+      margin-bottom: 10px;
+      font-size: 16px;
+      outline: none;
+      box-sizing: border-box;
+    }
+
+    .panel button {
+      width: 100%;
+      margin-bottom: 10px;
+    }
+
+    .panel input[type="file"] {
+      width: 100%;
+      margin-bottom: 10px;
+      color: white;
+    }
+
+    .lista {
+      margin-top: 10px;
+      max-height: 250px;
+      overflow-y: auto;
+      padding-right: 5px;
+    }
+
+    .item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #2a2a2a;
+      padding: 8px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+
+    .item span {
+      font-size: 15px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 230px;
+    }
+
+    .item button {
+      width: auto;
+      padding: 6px 10px;
+      background: #ff5252;
+      font-size: 14px;
+    }
+
+    .item button:hover {
+      background: #d63030;
+    }
+
+    .info {
+      font-size: 13px;
+      color: #ccc;
+      text-align: center;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Ruleta 🎯</h1>
+
+  <div class="contenedor">
+    
+    <div>
+      <div class="flecha"></div>
+      <canvas id="ruleta" width="400" height="400"></canvas>
+      <br><br>
+      <div style="text-align:center;">
+        <button id="btnGirar" onclick="girar()">GIRAR</button>
+      </div>
+      <div id="resultado"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Agregar Nombres</h2>
+
+      <input type="text" id="nuevoNombre" placeholder="Escribe un nombre..." />
+      <button onclick="agregarNombre()">➕ Agregar</button>
+
+      <hr style="border: 1px solid #333; margin: 15px 0;">
+
+      <div class="info">
+        Subir archivo <b>.xlsx</b><br>
+        (se usa la primera hoja y primera columna)
+      </div>
+
+      <input type="file" id="archivo" accept=".xlsx" />
+      <button onclick="cargarXLSX()">📂 Cargar XLSX</button>
+
+      <div class="lista" id="listaNombres"></div>
+    </div>
+
+  </div>
+
+  <script>
+    const canvas = document.getElementById("ruleta");
+    const ctx = canvas.getContext("2d");
+
+    let nombres = ["Name",];
+
+    const coloresBase = [
+      "#FFD700", "#FF5252", "#40C4FF", "#69F0AE", "#B388FF",
+      "#FF9800", "#03A9F4", "#E91E63", "#8BC34A", "#9C27B0"
+    ];
+
+    const centroX = canvas.width / 2;
+    const centroY = canvas.height / 2;
+    const radio = 180;
+
+    let anguloActual = 0;
+    let girando = false;
+
+    function obtenerColores() {
+      return nombres.map((_, i) => coloresBase[i % coloresBase.length]);
+    }
+
+    function dibujarRuleta() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const anguloPorSeccion = (2 * Math.PI) / nombres.length;
+      const colores = obtenerColores();
+
+      for (let i = 0; i < nombres.length; i++) {
+        const inicio = anguloActual + i * anguloPorSeccion;
+        const fin = inicio + anguloPorSeccion;
+
+        ctx.beginPath();
+        ctx.moveTo(centroX, centroY);
+        ctx.arc(centroX, centroY, radio, inicio, fin);
+        ctx.closePath();
+        ctx.fillStyle = colores[i];
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(centroX, centroY);
+        ctx.rotate(inicio + anguloPorSeccion / 2);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "black";
+        ctx.font = "bold 16px Arial";
+        ctx.fillText(nombres[i], radio - 15, 8);
+        ctx.restore();
+      }
+    }
+
+    function elegirIndiceJusto() {
+      return Math.floor(Math.random() * nombres.length);
+    }
+
+    function girar() {
+      if (girando) return;
+      if (nombres.length < 1) {
+        alert("Agrega al menos 1 nombres para girar.");
+        return;
+      }
+
+      girando = true;
+      document.getElementById("resultado").innerText = "";
+      document.getElementById("btnGirar").disabled = true;
+
+      const anguloPorSeccion = (2 * Math.PI) / nombres.length;
+
+      const indiceGanador = elegirIndiceJusto();
+      const ganador = nombres[indiceGanador];
+
+      const anguloCentroSector = indiceGanador * anguloPorSeccion + anguloPorSeccion / 2;
+
+      let anguloObjetivo = (-Math.PI / 2) - anguloCentroSector;
+      anguloObjetivo = ((anguloObjetivo % (2 * Math.PI)) + (2 * Math.PI)) % (2 * Math.PI);
+
+      let anguloNormalizado = ((anguloActual % (2 * Math.PI)) + (2 * Math.PI)) % (2 * Math.PI);
+
+      let diferencia = anguloObjetivo - anguloNormalizado;
+      if (diferencia < 0) diferencia += 2 * Math.PI;
+
+      const vueltasExtra = (Math.floor(Math.random() * 4) + 5) * 2 * Math.PI;
+
+      const destinoFinal = anguloActual + vueltasExtra + diferencia;
+
+      const inicio = anguloActual;
+      const cambio = destinoFinal - inicio;
+
+      const duracion = 5000;
+      let startTime = null;
+
+      function animar(timestamp) {
+        if (!startTime) startTime = timestamp;
+
+        const progreso = timestamp - startTime;
+        const t = Math.min(progreso / duracion, 1);
+
+        const easeOut = 1 - Math.pow(1 - t, 4);
+
+        anguloActual = inicio + cambio * easeOut;
+
+        dibujarRuleta();
+
+        if (t < 1) {
+          requestAnimationFrame(animar);
+        } else {
+          girando = false;
+          document.getElementById("btnGirar").disabled = false;
+          document.getElementById("resultado").innerText = "Ganador: " + ganador;
+        }
+      }
+
+      requestAnimationFrame(animar);
+    }
+
+    function eliminarRepetidos(lista) {
+      const vistos = new Set();
+      const resultado = [];
+
+      for (let nombre of lista) {
+        if (!nombre) continue;
+
+        let limpio = String(nombre).trim();
+        if (limpio === "") continue;
+
+        let clave = limpio.toLowerCase();
+
+        if (!vistos.has(clave)) {
+          vistos.add(clave);
+          resultado.push(limpio);
+        }
+      }
+
+      return resultado;
+    }
+
+    function actualizarLista() {
+      const lista = document.getElementById("listaNombres");
+      lista.innerHTML = "";
+
+      nombres.forEach((nombre, index) => {
+        const div = document.createElement("div");
+        div.className = "item";
+
+        const span = document.createElement("span");
+        span.textContent = nombre;
+
+        const btn = document.createElement("button");
+        btn.textContent = "X";
+        btn.onclick = () => eliminarNombre(index);
+
+        div.appendChild(span);
+        div.appendChild(btn);
+
+        lista.appendChild(div);
+      });
+
+      dibujarRuleta();
+    }
+
+    function agregarNombre() {
+      const input = document.getElementById("nuevoNombre");
+      const nombre = input.value.trim();
+
+      if (nombre === "") {
+        alert("Escribe un nombre válido.");
+        return;
+      }
+
+      nombres.push(nombre);
+      nombres = eliminarRepetidos(nombres);
+
+      input.value = "";
+      actualizarLista();
+    }
+
+    function eliminarNombre(index) {
+      if (nombres.length <= 1) {
+        alert("Debe haber al menos 1 nombres en la ruleta.");
+        return;
+      }
+
+      nombres.splice(index, 1);
+      actualizarLista();
+    }
+
+    async function cargarXLSX() {
+      const inputArchivo = document.getElementById("archivo");
+
+      if (!inputArchivo.files.length) {
+        alert("Selecciona un archivo XLSX primero.");
+        return;
+      }
+
+      const archivo = inputArchivo.files[0];
+      const reader = new FileReader();
+
+      reader.onload = function(e) {
+        const data = new Uint8Array(e.target.result);
+
+        const workbook = XLSX.read(data, { type: "array" });
+
+        // Primera hoja
+        const nombreHoja = workbook.SheetNames[0];
+        const hoja = workbook.Sheets[nombreHoja];
+
+        // Convertir a array de arrays
+        const filas = XLSX.utils.sheet_to_json(hoja, { header: 1 });
+
+        // Tomar primera columna
+        let lista = filas.map(fila => fila[1]);
+
+        lista = eliminarRepetidos(lista);
+
+        if (lista.length < 2) {
+          alert("El archivo debe tener al menos 2 nombres en la primera columna.");
+          return;
+        }
+
+        nombres = lista;
+        actualizarLista();
+        alert("XLSX cargado correctamente. Nombres únicos: " + nombres.length);
+      };
+
+      reader.readAsArrayBuffer(archivo);
+    }
+
+    document.getElementById("nuevoNombre").addEventListener("keydown", function(e) {
+      if (e.key === "Enter") agregarNombre();
+    });
+
+    actualizarLista();
+
+  </script>
+
+
+</body>
+</html>

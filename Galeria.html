@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Galería de Imágenes (multiselección estable)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .fade-in { animation: fadeIn 0.22s ease-out forwards; }
+    @keyframes fadeIn { from {opacity:0} to {opacity:1} }
+  </style>
+  
+  <!-- Modal -->
+  <div id="imageModal" class="fixed inset-0 bg-black/80 hidden justify-center items-center z-50">
+    <button id="closeModal" class="absolute top-6 right-6 text-white text-3xl font-bold hover:text-gray-300">✖</button>
+    <img id="modalImg" src="" alt="Vista ampliada" class="max-h-[90vh] max-w-[90vw] rounded-lg shadow-2xl fade-in" />
+  </div>
+
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col">
+
+  <header class="bg-white shadow p-4 flex flex-wrap justify-between items-center gap-2">
+    <h1 class="text-xl font-semibold text-gray-800">📸 Galería de Imágenes</h1>
+    <div class="flex gap-2">
+      <button id="loadBtn" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg">📂 Cargar (.sav)</button>
+      <input type="file" id="loadInput" accept=".sav" class="hidden" />
+      <button id="saveBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg">💾 Guardar (.sav)</button>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl mx-auto p-6 w-full">
+    <form id="addForm" class="mb-6 flex flex-wrap gap-2">
+      <input id="imgUrl" type="url" placeholder="Pega una URL (opcional)" class="flex-1 border rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-blue-400" />
+      <input id="imgFile" type="file" accept="image/*" multiple class="border rounded-lg p-2" />
+      <button id="addBtn" type="submit" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg">➕ Añadir</button>
+    </form>
+
+    <p id="loadingText" class="text-center text-gray-500 mb-4 hidden">Cargando imágenes...</p>
+
+    <div id="gallery" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"></div>
+  </main>
+
+  <footer class="bg-white shadow-inner p-4 text-center text-sm text-gray-500">
+    Hecho con 💙 — Tus imágenes se guardan localmente en tu navegador.
+  </footer>
+
+<script>
+/* ===== Galería - Versión robusta para múltiples cargas repetidas ===== */
+let images = JSON.parse(localStorage.getItem("gallery_images") || "[]");
+
+const galleryEl = document.getElementById("gallery");
+const formEl = document.getElementById("addForm");
+const urlInput = document.getElementById("imgUrl");
+const fileInput = document.getElementById("imgFile");
+const addBtn = document.getElementById("addBtn");
+const saveBtn = document.getElementById("saveBtn");
+const loadBtn = document.getElementById("loadBtn");
+const loadInput = document.getElementById("loadInput");
+const loadingText = document.getElementById("loadingText");
+const modal = document.getElementById("imageModal");
+const modalImg = document.getElementById("modalImg");
+const closeModal = document.getElementById("closeModal");
+
+function renderGallery() {
+  galleryEl.innerHTML = "";
+  if (images.length === 0) {
+    galleryEl.innerHTML = '<p class="col-span-full text-center text-gray-500">No hay imágenes todavía.</p>';
+    return;
+  }
+
+  images.forEach((img, index) => {
+    const card = document.createElement("div");
+    card.className = "bg-white rounded-lg shadow overflow-hidden hover:shadow-md transition-shadow cursor-pointer";
+    card.innerHTML = `
+      <img src="${img.data || img.url}" alt="${escapeHtml(img.title)}" data-index="${index}" class="w-full h-48 object-cover bg-gray-200 previewImg">
+      <div class="p-3">
+        <div class="flex justify-between items-center mb-2">
+          <h2 class="font-medium text-sm truncate">${escapeHtml(img.title)}</h2>
+          <span class="text-xs text-gray-400">${new Date(img.date).toLocaleDateString()}</span>
+        </div>
+        <div class="flex gap-2">
+          <button data-index="${index}" class="downloadBtn text-sm px-2 py-1 border rounded hover:bg-gray-50">⬇️ Descargar</button>
+          <button data-index="${index}" class="deleteBtn text-sm px-2 py-1 border rounded text-red-600 hover:bg-red-50">🗑️ Eliminar</button>
+        </div>
+      </div>
+    `;
+    galleryEl.appendChild(card);
+  });
+}
+
+/* Delegación de eventos: funciona para elementos dinámicos */
+galleryEl.addEventListener("click", e => {
+  const downloadBtn = e.target.closest(".downloadBtn");
+  const deleteBtn = e.target.closest(".deleteBtn");
+  const imgEl = e.target.closest(".previewImg");
+
+  if (deleteBtn) {
+    const i = Number(deleteBtn.dataset.index);
+    if (!Number.isNaN(i)) {
+      images.splice(i, 1);
+      saveAndRender();
+    }
+    return;
+  }
+
+  if (downloadBtn) {
+    const i = Number(downloadBtn.dataset.index);
+    if (!Number.isNaN(i)) {
+      const item = images[i];
+      const a = document.createElement("a");
+      a.href = item.data || item.url;
+      a.download = item.title || "imagen";
+      a.click();
+    }
+    return;
+  }
+
+  if (imgEl) {
+    const i = Number(imgEl.dataset.index);
+    if (!Number.isNaN(i)) {
+      modalImg.src = images[i].data || images[i].url;
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+    return;
+  }
+});
+
+/* Manejo del formulario: soporta múltiples archivos repetidos sin fallos */
+formEl.addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const url = urlInput.value.trim();
+  const files = Array.from(fileInput.files || []);
+
+  if (!url && files.length === 0) {
+    alert("Añade una URL o selecciona al menos una imagen local.");
+    return;
+  }
+
+  // Bloqueamos el botón para evitar dobles submit mientras cargan
+  addBtn.disabled = true;
+  addBtn.classList.add("opacity-60", "cursor-not-allowed");
+
+  try {
+    // Si hay archivos, procesarlos primero (permitimos añadir varios lotes seguidos)
+    if (files.length > 0) {
+      loadingText.classList.remove("hidden");
+      loadingText.textContent = `Cargando 0 de ${files.length}...`;
+
+      // Creamos promesas de lectura para cada archivo
+      const readPromises = files.map((file, idx) => {
+        return new Promise((res, rej) => {
+          const fr = new FileReader();
+          fr.onload = (ev) => {
+            loadingText.textContent = `Cargando ${idx + 1} de ${files.length}...`;
+            res({
+              title: file.name,
+              date: new Date().toISOString(),
+              data: ev.target.result
+            });
+          };
+          fr.onerror = (err) => rej(err);
+          fr.readAsDataURL(file);
+        });
+      });
+
+      // Esperamos todas y añadimos al inicio manteniendo el orden del seleccionamiento
+      const readResults = await Promise.all(readPromises);
+      // Insertamos los nuevos items al inicio: queremos que la primera seleccionada sea la primera mostrada
+      images = [...readResults.reverse(), ...images];
+      // Limpieza del input para permitir seleccionar los mismos archivos de nuevo más tarde
+      fileInput.value = null;
+      urlInput.value = "";
+      loadingText.classList.add("hidden");
+      saveAndRender();
+    }
+
+    // Si también había URL (o sólo URL), la procesamos ahora
+    if (url) {
+      const title = url.split("/").pop().split("?")[0] || "imagen";
+      images.unshift({ title, date: new Date().toISOString(), url });
+      urlInput.value = "";
+      saveAndRender();
+    }
+
+  } catch (err) {
+    console.error("Error al leer archivos:", err);
+    alert("Ocurrió un error al leer los archivos. Mira la consola para más detalles.");
+  } finally {
+    addBtn.disabled = false;
+    addBtn.classList.remove("opacity-60", "cursor-not-allowed");
+  }
+});
+
+/* Util: lectura alternativa (no usada aquí, pero útil si prefieres Promise.allSettled) */
+function saveAndRender() {
+  localStorage.setItem("gallery_images", JSON.stringify(images));
+  renderGallery();
+}
+
+/* Guardar .sav */
+saveBtn.addEventListener("click", () => {
+  if (images.length === 0) return alert("No hay imágenes que guardar.");
+  const blob = new Blob([JSON.stringify({ savedAt: new Date(), images }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "galeria.sav";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+/* Cargar .sav */
+loadBtn.addEventListener("click", () => loadInput.click());
+loadInput.addEventListener("change", e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const fr = new FileReader();
+  fr.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (data.images && Array.isArray(data.images)) {
+        images = data.images;
+        saveAndRender();
+        alert("Galería cargada correctamente.");
+      } else alert("Archivo inválido.");
+    } catch (err) {
+      alert("Error al leer el archivo: " + err.message);
+    }
+  };
+  fr.readAsText(f);
+  e.target.value = null;
+});
+
+/* Modal y cierre */
+closeModal.addEventListener("click", closeViewer);
+modal.addEventListener("click", e => { if (e.target === modal) closeViewer(); });
+function closeViewer() {
+  modal.classList.add("hidden");
+  modal.classList.remove("flex");
+  modalImg.src = "";
+}
+
+/* Escape simple para títulos en HTML */
+function escapeHtml(text) {
+  return String(text || "").replace(/[&<>"']/g, function (m) {
+    return ({ '&': '&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[m];
+  });
+}
+
+/* Inicial */
+renderGallery();
+</script>
+</body>
+</html>

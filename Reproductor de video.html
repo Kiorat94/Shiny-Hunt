@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reproductor de Video</title>
+  <style>
+    :root {
+      --bg-color: #111;
+      --text-color: #fff;
+      --button-bg: #09f;
+      --button-bg-hover: #0cf;
+    }
+
+    body.light {
+      --bg-color: #f4f4f4;
+      --text-color: #111;
+      --button-bg: #007bff;
+      --button-bg-hover: #3399ff;
+    }
+
+    body {
+      font-family: sans-serif;
+      margin: 0;
+      background: var(--bg-color);
+      color: var(--text-color);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.3s, color 0.3s;
+    }
+
+    header {
+      position: fixed;
+      top: 0;
+      right: 0;
+      padding: 1rem;
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    button {
+      padding: 0.6rem 1rem;
+      border: none;
+      border-radius: 8px;
+      background: var(--button-bg);
+      color: white;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.3s ease;
+    }
+
+    button:hover {
+      background: var(--button-bg-hover);
+    }
+
+    video {
+      width: 80%;
+      max-width: 800px;
+      margin-top: 4rem;
+      border-radius: 10px;
+      box-shadow: 0 0 20px rgba(0,0,0,0.5);
+    }
+
+    #fileInput {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <button id="themeToggle">☀️</button>
+    <button id="selectBtn">📂 Video</button>
+  </header>
+
+  <video id="videoPlayer" controls></video>
+  <input type="file" id="fileInput" accept="video/*">
+
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const selectBtn = document.getElementById('selectBtn');
+    const videoPlayer = document.getElementById('videoPlayer');
+    const themeToggle = document.getElementById('themeToggle');
+    const body = document.body;
+
+    // Abrir selector de archivos
+    selectBtn.addEventListener('click', () => fileInput.click());
+
+    // Reproducir video seleccionado
+    fileInput.addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (file) {
+        const url = URL.createObjectURL(file);
+        videoPlayer.src = url;
+        videoPlayer.play();
+      }
+    });
+
+    // Cambiar tema
+    themeToggle.addEventListener('click', () => {
+      body.classList.toggle('light');
+      const isLight = body.classList.contains('light');
+      themeToggle.textContent = isLight ? '🌙 ' : '☀️ ';
+    });
+  </script>
+</body>
+</html>

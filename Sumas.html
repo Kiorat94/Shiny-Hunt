@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tabla de Operaciones con Guardado</title>
+  <style>
+    :root {
+      --bg-color: #111;
+      --text-color: #fff;
+      --button-bg: #09f;
+      --button-bg-hover: #0cf;
+      --table-bg: rgba(255,255,255,0.05);
+      --border-color: rgba(255,255,255,0.2);
+    }
+
+    body.light {
+      --bg-color: #f5f5f5;
+      --text-color: #111;
+      --button-bg: #007bff;
+      --button-bg-hover: #3399ff;
+      --table-bg: rgba(0,0,0,0.05);
+      --border-color: rgba(0,0,0,0.2);
+    }
+
+    body {
+      font-family: sans-serif;
+      background: var(--bg-color);
+      color: var(--text-color);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+      transition: background 0.3s, color 0.3s;
+    }
+
+    header {
+      position: fixed;
+      top: 0;
+      right: 0;
+      padding: 1rem;
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 90%;
+      max-width: 700px;
+      background: var(--table-bg);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-top: 1rem;
+    }
+
+    th, td {
+      border: 1px solid var(--border-color);
+      padding: 0.6rem;
+      text-align: center;
+    }
+
+    th {
+      background: var(--border-color);
+    }
+
+    input, select {
+      width: 90%;
+      padding: 0.3rem;
+      border: none;
+      border-radius: 5px;
+      text-align: center;
+    }
+
+    button {
+      margin-top: 1rem;
+      padding: 0.6rem 1.2rem;
+      background: var(--button-bg);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.3s;
+      font-size: 0.9rem;
+    }
+
+    button:hover {
+      background: var(--button-bg-hover);
+    }
+
+    #botones {
+      display: flex;
+      gap: 1rem;
+      margin-top: 1rem;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .borrarFila {
+      background: crimson;
+    }
+
+    .borrarFila:hover {
+      background: #ff4d4d;
+    }
+
+    tfoot td {
+      font-weight: bold;
+      background: rgba(255,255,255,0.1);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <button id="themeToggle">☀️ Modo Claro</button>
+  </header>
+
+  <h1>🧮 Tabla de Operaciones</h1>
+
+  <table id="tabla">
+    <thead>
+      <tr>
+        <th>Nombre</th>
+        <th>Número 1</th>
+        <th>Operación</th>
+        <th>Número 2</th>
+        <th>Resultado</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><input type="text" placeholder="Nombre"></td>
+        <td><input type="number" class="num1" value="0"></td>
+        <td>
+          <select class="op">
+            <option value="+">➕</option>
+            <option value="-">➖</option>
+            <option value="*">✖</option>
+            <option value="/">➗</option>
+          </select>
+        </td>
+        <td><input type="number" class="num2" value="0"></td>
+        <td class="resultado">0</td>
+      </tr>
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="4">🔹 Total</td>
+        <td id="totalGeneral">0</td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <div id="botones">
+    <button id="agregarFila">➕ Agregar fila</button>
+    <button id="eliminarFila" class="borrarFila">➖ Eliminar fila</button>
+    <button id="guardar">💾 Guardar .SAV</button>
+    <button id="cargar">📂 Cargar .SAV</button>
+    <input type="file" id="fileInput" accept=".sav" style="display:none;">
+  </div>
+
+  <script>
+    const tabla = document.querySelector('#tabla tbody');
+    const totalGeneral = document.getElementById('totalGeneral');
+    const agregarBtn = document.getElementById('agregarFila');
+    const eliminarBtn = document.getElementById('eliminarFila');
+    const guardarBtn = document.getElementById('guardar');
+    const cargarBtn = document.getElementById('cargar');
+    const fileInput = document.getElementById('fileInput');
+    const themeToggle = document.getElementById('themeToggle');
+    const body = document.body;
+
+    function actualizarResultados() {
+      let total = 0;
+      tabla.querySelectorAll('tr').forEach(fila => {
+        const n1 = parseFloat(fila.querySelector('.num1')?.value || 0);
+        const n2 = parseFloat(fila.querySelector('.num2')?.value || 0);
+        const op = fila.querySelector('.op')?.value;
+        const resultadoCelda = fila.querySelector('.resultado');
+        let resultado = 0;
+
+        switch (op) {
+          case '+': resultado = n1 + n2; break;
+          case '-': resultado = n1 - n2; break;
+          case '*': resultado = n1 * n2; break;
+          case '/': resultado = n2 !== 0 ? (n1 / n2) : 0; break;
+        }
+
+        resultadoCelda.textContent = isNaN(resultado) ? '0' : resultado.toFixed(2);
+        if (!isNaN(resultado)) total += resultado;
+      });
+      totalGeneral.textContent = total.toFixed(2);
+    }
+
+    tabla.addEventListener('input', actualizarResultados);
+    tabla.addEventListener('change', actualizarResultados);
+
+    agregarBtn.addEventListener('click', () => {
+      const fila = document.createElement('tr');
+      fila.innerHTML = `
+        <td><input type="text" placeholder="Nombre"></td>
+        <td><input type="number" class="num1" value="0"></td>
+        <td>
+          <select class="op">
+            <option value="+">➕</option>
+            <option value="-">➖</option>
+            <option value="*">✖</option>
+            <option value="/">➗</option>
+          </select>
+        </td>
+        <td><input type="number" class="num2" value="0"></td>
+        <td class="resultado">0</td>
+      `;
+      tabla.appendChild(fila);
+      actualizarResultados();
+    });
+
+    eliminarBtn.addEventListener('click', () => {
+      const filas = tabla.querySelectorAll('tr');
+      if (filas.length > 1) {
+        filas[filas.length - 1].remove();
+        actualizarResultados();
+      } else {
+        alert('No puedes eliminar todas las filas.');
+      }
+    });
+
+    // Guardar archivo .sav
+    guardarBtn.addEventListener('click', () => {
+      const datos = [];
+      tabla.querySelectorAll('tr').forEach(fila => {
+        datos.push({
+          nombre: fila.querySelector('input[type="text"]').value,
+          num1: fila.querySelector('.num1').value,
+          op: fila.querySelector('.op').value,
+          num2: fila.querySelector('.num2').value
+        });
+      });
+
+      const json = JSON.stringify(datos);
+      const base64 = btoa(json);
+      const blob = new Blob([base64], { type: "application/octet-stream" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = "datos.sav";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Cargar archivo .sav
+    cargarBtn.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = evt => {
+        try {
+          const base64 = evt.target.result;
+          const json = atob(base64);
+          const datos = JSON.parse(json);
+
+          tabla.innerHTML = '';
+          datos.forEach(d => {
+            const fila = document.createElement('tr');
+            fila.innerHTML = `
+              <td><input type="text" value="${d.nombre || ''}"></td>
+              <td><input type="number" class="num1" value="${d.num1}"></td>
+              <td>
+                <select class="op">
+                  <option value="+" ${d.op === '+' ? 'selected' : ''}>➕</option>
+                  <option value="-" ${d.op === '-' ? 'selected' : ''}>➖</option>
+                  <option value="*" ${d.op === '*' ? 'selected' : ''}>✖</option>
+                  <option value="/" ${d.op === '/' ? 'selected' : ''}>➗</option>
+                </select>
+              </td>
+              <td><input type="number" class="num2" value="${d.num2}"></td>
+              <td class="resultado">0</td>
+            `;
+            tabla.appendChild(fila);
+          });
+          actualizarResultados();
+        } catch {
+          alert('Error al cargar el archivo .sav');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    // Cambiar tema
+    themeToggle.addEventListener('click', () => {
+      body.classList.toggle('light');
+      themeToggle.textContent = body.classList.contains('light')
+        ? '🌙 Modo Oscuro' : '☀️ Modo Claro';
+    });
+
+    actualizarResultados();
+  </script>
+</body>
+</html>
