@@ -1,0 +1,336 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Batallas de portales</title>
+<meta name="claude:search" content="Juego de cartas para un jugador contra la computadora, con esferas que se abren en criaturas y cartas portal. Se eligen tres criaturas, cada criatura hace su ataque animado y se usan cartas de poder. Juego de batalla de criaturas en español.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Arena: marcador, portal al centro, mano abajo. Un solo tema oscuro. */
+:root{--bg:#101a33;--panel:#1b2850;--line:#3a4c86;--fg:#eef2ff;--mute:#a9b5db;--gold:#ffcc33;
+--fuego:#ff6a3d;--agua:#35b6ff;--tierra:#c9a05a;--viento:#5fe0a8;--luz:#ffe680;--oscuridad:#b58cff;color-scheme:dark}
+body{background:radial-gradient(ellipse at 50% 0,#27386f,var(--bg) 65%) var(--bg);color:var(--fg);font:15px/1.4 "Segoe UI",system-ui,sans-serif;min-height:100vh}
+main{max-width:920px;margin:auto;padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,.num{font-family:Impact,"Arial Narrow",sans-serif;letter-spacing:.03em;font-weight:400}
+h1{font-size:2.2rem;margin:0;color:var(--gold)}h2{margin:8px 0;font-size:1.4rem}
+p{margin:6px 0;color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+button{font:inherit;color:inherit;cursor:pointer}button:disabled{cursor:default;opacity:.35}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.card{width:160px;background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:10px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px}
+button.card:not(:disabled):hover{transform:translateY(-4px);border-color:var(--gold)}
+.card.sel{border-color:var(--gold);box-shadow:0 0 14px var(--gold)}
+.card small{color:var(--mute)}.num{font-size:1.5rem}
+.btn{background:var(--gold);color:#231a00;border:0;border-radius:8px;padding:10px 22px;font-weight:700}
+.btn.alt{background:var(--panel);color:var(--fg);border:1px solid var(--line)}
+.score{display:flex;justify-content:space-between;align-items:center;background:var(--panel);border-radius:10px;padding:8px 14px;margin:10px 0}
+.pips{letter-spacing:4px;color:var(--gold);font-size:1.3rem}
+.field{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;justify-items:center;text-align:center;min-height:230px}
+.field .orb{width:170px;height:170px}.portal{width:170px;border:2px dashed var(--gold);border-radius:12px;padding:14px 8px;background:#0c1430}
+.orb{width:124px;height:124px;max-width:100%;animation:pop .5s}
+@keyframes pop{from{transform:scale(.2) rotate(-300deg)}}
+.start{position:sticky;bottom:12px;text-align:center}#go{box-shadow:0 4px 16px #0008}#go:disabled{opacity:1;filter:grayscale(.7)}
+.field{position:relative}.fx{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:5}.fx svg{display:block;width:48px;height:48px;margin:-24px;filter:drop-shadow(0 0 6px currentColor)}
+.fx i{display:block;width:90px;height:90px;margin:-45px;border:5px solid;border-radius:50%}
+.banner{position:absolute;left:0;right:0;top:0;text-align:center;font:clamp(1.6rem,5vw,3rem) Impact,"Arial Narrow",sans-serif;text-shadow:0 3px 0 #000,0 0 18px #000;pointer-events:none;z-index:7}
+.flash{position:absolute;inset:0;border-radius:16px;pointer-events:none;z-index:4}
+.desc{font-size:1.15rem;color:var(--fg);margin-bottom:12px}
+.ko .orb{filter:grayscale(1) brightness(.6)}
+.tabs .btn[aria-pressed=true]{border-color:currentColor;box-shadow:0 0 10px currentColor}
+#zone{text-align:center;margin-top:10px}
+details{margin-top:18px;color:var(--mute)}
+@media(max-width:560px){.field .orb{width:130px;height:130px}.field{grid-template-columns:1fr 1fr}.portal{grid-column:1/-1;grid-row:1}.card{width:130px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.btn{min-height:46px}#go{margin-bottom:env(safe-area-inset-bottom,0px)}summary,label{display:inline-block;padding:10px 0;cursor:pointer}input[type=checkbox]{width:20px;height:20px;vertical-align:-4px}
+main{overflow-x:clip}
+/* tablets y celulares: nada se mueve al tocar */
+@media(hover:none){button.card:not(:disabled):hover{transform:none;border-color:var(--line)}button.card.sel:hover{border-color:var(--gold)!important}button.card:not(:disabled):active{transform:scale(.96);border-color:var(--gold)}}
+/* celular vertical */
+@media(max-width:560px){h1{font-size:1.7rem}h2{font-size:1.2rem}
+.row{gap:8px}.row .card{width:calc((100% - 16px)/3);padding:8px 4px;font-size:13px}.card .orb{width:84px;height:84px}.card .num{font-size:1.2rem}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr)}.tabs .btn{padding:8px 4px;font-size:14px}
+.field{grid-template-columns:1fr 1fr;gap:8px;min-height:0}.portal{width:100%;padding:8px}.portal div{display:inline-block;margin:0 6px}
+.field .orb{width:122px;height:122px}.field .num{font-size:1.8rem!important}
+#zone .btn{width:100%;margin-top:8px}.start .btn{width:100%}
+.fx svg{width:36px;height:36px;margin:-18px}.fx i{width:60px;height:60px;margin:-30px}.desc{font-size:1rem}}
+/* celular horizontal */
+@media(max-height:500px) and (orientation:landscape){h1{font-size:1.4rem}.score{padding:4px 12px;margin:4px 0}.field{min-height:0;grid-template-columns:1fr auto 1fr}.portal{grid-column:auto;grid-row:auto;width:150px}.field .orb{width:96px;height:96px}.field .num{font-size:1.5rem!important}}
+</style>
+<main>
+<h1>Batallas de portales</h1>
+<div id="app"></div>
+<details><summary>Cómo se juega</summary>
+<p>Gana el primero en conquistar 3 portales. En cada ronda se abre un portal (tú y el rival se turnan para elegirlo), los portales que puedes elegir siempre potencian los elementos de tu equipo (los del rival, los del suyo). Cada uno lanza un orbe y puede jugar una carta de poder. Gana el total más alto.</p>
+<p>Ventaja de elemento (+60): Fuego vence a Viento, Viento a Tierra, Tierra a Agua y Agua a Fuego. Luz y Oscuridad tienen ventaja la una sobre la otra.</p>
+<p>Cada orbe descansa hasta que hayas usado los tres.</p></details>
+<p><label><input type="checkbox" id="anim" checked onchange="anim=this.checked"> Animaciones de ataque</label></p>
+</main>
+<script>
+const EL={fuego:['Fuego','▲'],agua:['Agua','●'],tierra:['Tierra','■'],viento:['Viento','✦']};
+const BEATS={fuego:'viento',viento:'tierra',tierra:'agua',agua:'fuego'};
+const CR=[['Draco Ígneo','fuego',370],['Fénix Brasa','fuego',320],['Kraken Azul','agua',360],['Sirena Gélida','agua',330],
+['Gólem Roca','tierra',390],['Escorpión Duna','tierra',340],['Halcón Ciclón','viento',350],['Lince Ráfaga','viento',330],
+['Salamandra Ascua','fuego',340],['Toro Magma','fuego',390],['Zorro Llama','fuego',310],
+['Tiburón Abisal','agua',380],['Tortuga Coral','agua',350],['Medusa Lunar','agua',310],
+['Rino Granito','tierra',360],['Mamut Caverna','tierra',380],['Topo Minero','tierra',310],
+['Libélula Brisa','viento',320],['Búho Tormenta','viento',360],['Pegaso Alba','viento',390]].map((c,id)=>({id,n:c[0],e:c[1],g:c[2]}));
+const PO=[['Volcán','fuego',120],['Abismo','agua',120],['Cañón','tierra',120],['Tormenta','viento',120],['Géiser','agua',80,'fuego',80],['Desierto','tierra',80,'viento',80],['Caldera','fuego',80,'tierra',80],['Monzón','viento',80,'agua',80]]
+.map(p=>({n:p[0],b:{[p[1]]:p[2],...(p[3]?{[p[3]]:p[4]}:{})}}));
+const AB={impulso:['Impulso','+100 a tu poder'],furia:['Furia','+180 si vas perdiendo'],eco:['Resonancia','Duplica tu bono de portal'],escudo:['Escudo','Anula la carta rival'],inver:['Inversión','Gana el poder más bajo']};
+const app=document.getElementById('app');
+const rnd=a=>a[Math.random()*a.length|0];
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+let S;
+
+const ART=[
+/* Draco: cabeza de dragón de perfil con cuernos */
+`<path d="M30 92Q28 68 40 56L62 64Q58 76 66 92Z" fill="#b92d1c"/><path d="M40 34L16 14Q22 36 34 46ZM52 30L40 8Q38 26 44 36Z" fill="#ffd27a"/><path d="M30 46Q36 28 56 30L70 40L90 50L86 60L62 58L80 68L60 74Q36 72 30 58Z" fill="#ff5a32"/><path d="M62 58L86 60L80 68Z" fill="#5a0f0a"/><path d="M66 59l3 6 3-5 4 6 3-6" fill="#fff"/><path d="M48 42L64 44L52 50Z" fill="#ffe14d"/><path d="M56 43v6" stroke="#300" stroke-width="2"/><circle cx="80" cy="50" r="2" fill="#300"/><path d="M34 58l-12 4 12 4-8 8 14-2" fill="#ff9a3d"/>`,
+/* Fénix: alas abiertas en llamas */
+`<path d="M46 52Q24 46 8 18Q14 24 24 26Q18 18 18 12Q30 30 46 38ZM54 52Q76 46 92 18Q86 24 76 26Q82 18 82 12Q70 30 54 38Z" fill="#ff7a2a"/><path d="M46 56Q26 60 14 46Q28 50 44 42ZM54 56Q74 60 86 46Q72 50 56 42Z" fill="#ffc233"/><path d="M50 60Q44 80 30 92Q46 88 50 76Q54 88 70 92Q56 80 50 60Z" fill="#e8401f"/><ellipse cx="50" cy="52" rx="10" ry="17" fill="#ff5a32"/><circle cx="50" cy="32" r="10" fill="#ffb02e"/><path d="M50 24Q42 14 50 6Q50 14 58 12Q52 18 54 24Z" fill="#ffe14d"/><path d="M46 36L50 46L54 36Z" fill="#7a2410"/><circle cx="46" cy="31" r="2" fill="#300"/><circle cx="54" cy="31" r="2" fill="#300"/>`,
+/* Kraken: cabeza y tentáculos */
+`<g fill="none" stroke="#1f7fd1" stroke-width="7" stroke-linecap="round"><path d="M34 58Q14 62 16 80Q18 90 28 84"/><path d="M42 62Q28 76 40 90"/><path d="M58 62Q72 76 60 90"/><path d="M66 58Q86 62 84 80Q82 90 72 84"/><path d="M30 50Q10 50 12 34"/><path d="M70 50Q90 50 88 34"/></g><path d="M28 52Q24 12 50 10Q76 12 72 52Q64 68 50 66Q36 68 28 52Z" fill="#35b6ff"/><circle cx="39" cy="46" r="7" fill="#fff"/><circle cx="61" cy="46" r="7" fill="#fff"/><path d="M39 41v10M61 41v10" stroke="#062a4a" stroke-width="3"/><path d="M30 37L46 41M70 37L54 41" stroke="#0b4f86" stroke-width="3"/><circle cx="44" cy="22" r="3" fill="#9bdcff"/><circle cx="57" cy="27" r="2" fill="#9bdcff"/>`,
+/* Sirena: perfil con cabellera de olas y cola */
+`<path d="M44 18Q76 10 74 38Q74 52 88 58Q70 66 62 52Q62 70 78 76Q54 80 50 56Z" fill="#1f7fd1"/><path d="M42 46Q62 56 56 70Q52 80 62 84Q76 88 82 76Q84 88 92 92Q70 98 56 92Q38 84 40 68Z" fill="#2fd0c8"/><path d="M50 66q4 4 8 0M46 74q4 4 8 0M54 82q4 4 8 0" stroke="#0d6e78" stroke-width="2" fill="none"/><path d="M34 42Q46 38 54 46L50 68L40 68Z" fill="#cdeeff"/><circle cx="44" cy="30" r="14" fill="#cdeeff"/><path d="M30 28Q32 10 52 14Q62 18 60 32Q52 20 30 28Z" fill="#35b6ff"/><path d="M36 30q3 3 6 0" stroke="#0b3c66" stroke-width="2" fill="none"/><path d="M38 39h6" stroke="#5a7fc0" stroke-width="2"/><path d="M42 16l4-9 4 10z" fill="#fff"/><circle cx="24" cy="56" r="6" fill="#e8fbff"/>`,
+/* Gólem: bloques de piedra */
+`<path d="M8 48L24 40L32 52L28 78L12 76ZM92 48L76 40L68 52L72 78L88 76Z" fill="#8f6f43"/><path d="M28 46L72 46L66 84L34 84Z" fill="#b08a52"/><path d="M36 84h10v12H32zM54 84h10l4 12H54z" fill="#7a5c36"/><path d="M34 18L58 12L70 28L66 48L36 48L30 32Z" fill="#c9a05a"/><path d="M36 30h28v8H36z" fill="#3a2a14"/><circle cx="43" cy="34" r="3" fill="#7dfcff"/><circle cx="57" cy="34" r="3" fill="#7dfcff"/><path d="M50 54l-7 11 7 11 7-11z" fill="#7dfcff"/><path d="M48 13l-3 10 6 5M34 56l8 6M66 72l-8 4" stroke="#5c4426" stroke-width="2" fill="none"/>`,
+/* Escorpión: pinzas y aguijón */
+`<path d="M50 62Q50 90 74 82Q92 66 80 42Q72 28 60 30" fill="none" stroke="#a87c3c" stroke-width="9" stroke-dasharray="11 2"/><path d="M62 24L44 34L62 40Z" fill="#ff5a32"/><path d="M36 58L12 56M38 66L16 74M42 72L28 88M64 58L80 58" stroke="#8a6230" stroke-width="4" fill="none"/><path d="M36 54L20 40M58 50L66 44" stroke="#a87c3c" stroke-width="6"/><path d="M22 44Q4 40 8 22Q12 12 20 14L16 28L28 18Q36 30 22 44Z" fill="#d9ae65"/><ellipse cx="48" cy="62" rx="17" ry="15" fill="#c9a05a"/><path d="M35 68q13 6 26 0M38 74q10 5 20 0" stroke="#7a5326" stroke-width="2" fill="none"/><circle cx="42" cy="55" r="3" fill="#200"/><circle cx="52" cy="55" r="3" fill="#200"/>`,
+/* Halcón: cabeza de perfil con remolino */
+`<path d="M10 60Q20 86 52 88M14 74Q30 94 62 92M8 44Q8 58 18 66" fill="none" stroke="#b9ffe0" stroke-width="3" stroke-linecap="round"/><path d="M26 76Q22 40 42 26Q56 16 72 30L76 44Q68 46 66 56Q68 74 80 86Q52 90 26 76Z" fill="#2fae7c"/><path d="M42 26L8 18L30 34L6 36L30 46L14 54L34 56Z" fill="#5fe0a8"/><path d="M68 32Q92 34 90 62Q82 50 66 48Z" fill="#ffcc33"/><path d="M66 48Q76 50 80 56L66 56Z" fill="#c98a10"/><path d="M46 36L66 34L60 46Q50 48 46 36Z" fill="#fff"/><circle cx="58" cy="40" r="4" fill="#062b1c"/><path d="M42 30L68 35" stroke="#0d4a32" stroke-width="4"/><path d="M48 62q10 4 14 16" stroke="#e8fff4" stroke-width="4" fill="none"/>`,
+/* Lince: cara con orejas puntiagudas */
+`<path d="M24 46L14 10L42 28ZM76 46L86 10L58 28Z" fill="#3cc08c"/><path d="M22 36L19 20L32 30ZM78 36L81 20L68 30Z" fill="#14543a"/><path d="M14 10L11 2M86 10L89 2" stroke="#e8fff4" stroke-width="3"/><path d="M50 22Q80 24 80 52L94 68L76 66L80 78L64 76Q58 88 50 88Q42 88 36 76L20 78L24 66L6 68L20 52Q20 24 50 22Z" fill="#5fe0a8"/><path d="M50 58Q70 60 66 74Q58 84 50 84Q42 84 34 74Q30 60 50 58Z" fill="#eafff5"/><path d="M28 46L45 52Q36 60 28 46ZM72 46L55 52Q64 60 72 46Z" fill="#ffe14d"/><path d="M37 49v7M63 49v7" stroke="#122" stroke-width="3"/><path d="M45 64h10l-5 6zM50 70v4M50 74q-5 5-9 0M50 74q5 5 9 0" fill="#14543a" stroke="#14543a" stroke-width="1.5"/><path d="M50 24v14M42 28l3 10M58 28l-3 10" stroke="#14543a" stroke-width="3"/>`,
+/* Salamandra: lagarto curvo con cresta */
+`<path d="M70 26Q88 44 74 66Q60 88 34 84Q14 78 20 62Q24 76 44 74Q62 72 62 56Q62 44 52 38Z" fill="#ff5a32"/><path d="M74 34l14-2-8 10 12 6-14 4 6 12-14-2" fill="#ffc233"/><path d="M58 50L82 62l8-4M54 66l8 18 10 2M36 76l-6 16M42 46L26 50l-6-8" stroke="#e8401f" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M34 14Q58 8 72 26Q68 44 48 42Q28 38 26 24Z" fill="#ff7a2a"/><circle cx="40" cy="22" r="6" fill="#ffe14d"/><circle cx="58" cy="22" r="6" fill="#ffe14d"/><path d="M40 19v6M58 19v6" stroke="#300" stroke-width="3"/><path d="M34 33q14 6 28 0" stroke="#7a1d0a" stroke-width="2" fill="none"/><circle cx="66" cy="58" r="3" fill="#ffe14d"/>`,
+/* Toro: cuernos, hocico y grietas de lava */
+`<path d="M28 34Q4 34 8 8Q14 24 36 24ZM72 34Q96 34 92 8Q86 24 64 24Z" fill="#ffe0a0"/><path d="M26 28Q50 12 74 28L72 60L62 90H38L28 60Z" fill="#7a2418"/><path d="M50 18l-6 14 8 8-4 10M30 52l10 4-2 10M70 52l-10 4 2 10" stroke="#ffb02e" stroke-width="3" fill="none"/><path d="M32 40L46 46L34 50ZM68 40L54 46L66 50Z" fill="#ffe14d"/><ellipse cx="50" cy="76" rx="18" ry="14" fill="#c4462c"/><circle cx="43" cy="74" r="3" fill="#2a0804"/><circle cx="57" cy="74" r="3" fill="#2a0804"/><circle cx="50" cy="86" r="8" fill="none" stroke="#ffcc33" stroke-width="3"/>`,
+/* Zorro: cara afilada y colas de fuego */
+`<path d="M30 76Q2 70 8 34Q14 50 24 52Q16 66 36 66ZM70 76Q98 70 92 34Q86 50 76 52Q84 66 64 66Z" fill="#ffb02e"/><path d="M20 10L40 32H60L80 10L78 50L50 90L22 50Z" fill="#ff6a3d"/><path d="M25 20l2 18 9-4ZM75 20l-2 18-9-4Z" fill="#5a1a0a"/><path d="M22 50L42 62L50 90ZM78 50L58 62L50 90Z" fill="#fff0dc"/><path d="M32 46L45 52L34 55ZM68 46L55 52L66 55Z" fill="#ffe14d"/><path d="M45 82h10l-5 8z" fill="#300"/><path d="M50 36q-8-8 0-18q0 8 6 10q2 6-6 8Z" fill="#ffe14d"/>`,
+/* Tiburón: salto con fauces abiertas */
+`<path d="M54 8Q84 30 80 66L94 90L72 82L58 92L60 74Q34 76 14 60L40 52L16 36Q30 18 54 8Z" fill="#2b77b8"/><path d="M14 60L40 52L16 36Q36 40 58 52L60 74Q34 76 14 60Z" fill="#dff3ff"/><path d="M15 37L44 52L15 59Z" fill="#4a0d1c"/><path d="M17 38l4 7 3-4 4 7 3-4 5 7M17 58l5-6 3 3 4-6 3 3 6-4" stroke="#fff" stroke-width="2.5" fill="none"/><path d="M78 38L96 30L82 56Z" fill="#1d5c94"/><circle cx="50" cy="30" r="5" fill="#fff"/><circle cx="49" cy="31" r="2.5" fill="#012"/><path d="M42 24l16 2M66 40l-4 14M72 44l-4 14" stroke="#10395f" stroke-width="2.5"/>`,
+/* Tortuga: caparazón con coral */
+`<path d="M30 40L28 22l-8-8M28 26l10-10M62 34l2-24M64 20l12-8M64 26l-10-10" stroke="#ff8fb0" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M26 70L12 88L32 86L38 74ZM66 72L76 90L88 80L76 68Z" fill="#35c2a8"/><path d="M14 66Q16 30 48 30Q80 30 82 66Z" fill="#1f7fd1"/><path d="M36 40L56 40L64 54L56 66H36L28 54ZM36 40L26 34M56 40L66 34M64 54L80 56M28 54L16 58" fill="none" stroke="#9bdcff" stroke-width="3"/><path d="M14 66H82L76 76H22Z" fill="#cdeeff"/><circle cx="84" cy="54" r="13" fill="#35c2a8"/><circle cx="87" cy="50" r="3" fill="#012"/><path d="M82 60q6 3 11-1" stroke="#0d5a50" stroke-width="2" fill="none"/>`,
+/* Medusa: campana luminosa y filamentos */
+`<g fill="none" stroke="#9bdcff" stroke-width="3" stroke-linecap="round"><path d="M26 50q-10 12 0 22t-4 20M38 52q10 14 0 24t4 18M62 52q-10 14 0 24t-4 18M74 50q10 12 0 22t4 20"/></g><path d="M50 50q-8 16 0 24t0 20" stroke="#c9a8ff" stroke-width="6" fill="none"/><path d="M14 50Q14 10 50 10Q86 10 86 50Q77 42 68 52Q59 42 50 52Q41 42 32 52Q23 42 14 50Z" fill="#6fd0ff"/><path d="M50 16a12 12 0 1 0 10 18a10 10 0 0 1-10-18Z" fill="#fff6c2"/><circle cx="37" cy="39" r="4" fill="#062a4a"/><circle cx="63" cy="39" r="4" fill="#062a4a"/><path d="M24 30Q28 18 40 15" stroke="#fff" stroke-width="3" fill="none"/>`,
+/* Rino: cuerno de roca y armadura */
+`<path d="M22 30L14 12L36 24ZM78 30L86 12L64 24Z" fill="#8f6f43"/><path d="M24 28L50 18L76 28L82 56L68 70L66 88H34L32 70L18 56Z" fill="#9a8a78"/><path d="M50 66L38 58L50 14L62 58Z" fill="#f0dfb8"/><path d="M44 40h12M46 30h8" stroke="#a8905f" stroke-width="2"/><path d="M26 42L40 46L30 52ZM74 42L60 46L70 52Z" fill="#ffcc33"/><circle cx="42" cy="78" r="3" fill="#2a2015"/><circle cx="58" cy="78" r="3" fill="#2a2015"/><path d="M24 28l10 12M76 28L66 40M20 56l14-2M80 56l-14-2" stroke="#5f5346" stroke-width="3"/>`,
+/* Mamut: trompa, colmillos y pelaje */
+`<path d="M22 40Q0 36 4 60Q8 74 24 64ZM78 40Q100 36 96 60Q92 74 76 64Z" fill="#8a5f38"/><path d="M20 46Q20 10 50 10Q80 10 80 46L72 66H28Z" fill="#a8763f"/><path d="M30 16l6 10 7-12 7 12 7-12 7 12 6-10-6-8H36Z" fill="#6e4a28"/><path d="M42 52Q40 76 48 86Q58 96 66 84Q58 86 56 76L58 52Z" fill="#a8763f"/><path d="M43 62h13M43 70h12M46 79h11" stroke="#6e4a28" stroke-width="2"/><path d="M36 58Q30 92 10 78Q24 80 28 56ZM64 58Q70 92 90 78Q76 80 72 56Z" fill="#fff0d0"/><circle cx="36" cy="40" r="4" fill="#201008"/><circle cx="64" cy="40" r="4" fill="#201008"/><path d="M28 32l14 4M72 32l-14 4" stroke="#4a2e16" stroke-width="3"/>`,
+/* Topo: casco con linterna y garras */
+`<path d="M20 90Q18 34 50 32Q82 34 80 90Z" fill="#7d6250"/><path d="M24 40Q24 12 50 12Q76 12 76 40Z" fill="#ffcc33"/><path d="M18 40h64v6H18z" fill="#c98a10"/><circle cx="50" cy="26" r="9" fill="#fff8c8" stroke="#8a6230" stroke-width="3"/><circle cx="38" cy="54" r="3" fill="#150c06"/><circle cx="62" cy="54" r="3" fill="#150c06"/><ellipse cx="50" cy="66" rx="12" ry="9" fill="#ff9db0"/><path d="M45 74h10v8H45z" fill="#fff"/><path d="M50 74v8" stroke="#999"/><path d="M28 70Q6 66 8 84l6-6 0 12 7-9 3 11 5-10 8 4ZM72 70Q94 66 92 84l-6-6 0 12-7-9-3 11-5-10-8 4Z" fill="#e8cfa8"/>`,
+/* Libélula: cuatro alas y cuerpo segmentado */
+`<g fill="#c8ffe8" fill-opacity=".75" stroke="#2fae7c" stroke-width="2"><ellipse cx="26" cy="34" rx="25" ry="9" transform="rotate(20 26 34)"/><ellipse cx="74" cy="34" rx="25" ry="9" transform="rotate(-20 74 34)"/><ellipse cx="28" cy="55" rx="21" ry="8" transform="rotate(-18 28 55)"/><ellipse cx="72" cy="55" rx="21" ry="8" transform="rotate(18 72 55)"/></g><path d="M50 40V94" stroke="#2fae7c" stroke-width="8" stroke-linecap="round"/><path d="M45 56h10M45 66h10M45 76h10M45 86h10" stroke="#eafff5" stroke-width="2"/><ellipse cx="50" cy="40" rx="9" ry="13" fill="#5fe0a8"/><circle cx="40" cy="20" r="10" fill="#ffcc33"/><circle cx="60" cy="20" r="10" fill="#ffcc33"/><circle cx="38" cy="18" r="3" fill="#fff"/><circle cx="58" cy="18" r="3" fill="#fff"/>`,
+/* Búho: grandes ojos y rayo */
+`<path d="M18 10L38 22H62L82 10L80 34Q92 70 68 88H32Q8 70 20 34Z" fill="#4c9c86"/><path d="M14 46Q4 70 30 84Q22 66 26 50ZM86 46Q96 70 70 84Q78 66 74 50Z" fill="#2f6e60"/><circle cx="35" cy="40" r="15" fill="#eafff5"/><circle cx="65" cy="40" r="15" fill="#eafff5"/><circle cx="36" cy="41" r="8" fill="#ffcc33"/><circle cx="64" cy="41" r="8" fill="#ffcc33"/><circle cx="36" cy="41" r="4" fill="#111"/><circle cx="64" cy="41" r="4" fill="#111"/><path d="M18 24L50 40L82 24" stroke="#1f4d42" stroke-width="5" fill="none"/><path d="M44 50h12l-6 12z" fill="#ffb02e"/><path d="M54 64L40 78h9l-4 14 17-19h-9l5-9Z" fill="#ffe14d"/>`,
+/* Pegaso: caballo alado */
+`<path d="M54 52Q64 14 96 8Q90 18 94 20Q84 22 90 30Q78 32 84 40Q72 42 76 50Q66 56 56 60Z" fill="#c8ffe8"/><path d="M60 46L84 22M62 52L78 36" stroke="#5fe0a8" stroke-width="2"/><path d="M36 22Q62 22 66 50Q68 74 80 92H42Q46 72 38 56L20 62Q8 62 10 52L28 32Z" fill="#f4fffa"/><path d="M38 22Q66 14 72 40Q76 56 88 62Q72 64 66 52Q74 72 66 80Q68 46 38 22Z" fill="#5fe0a8"/><path d="M34 26L32 8L46 22Z" fill="#f4fffa"/><path d="M36 25L26 4L30 27Z" fill="#ffcc33"/><ellipse cx="34" cy="38" rx="4" ry="3" fill="#143"/><circle cx="17" cy="54" r="2" fill="#487"/>`];
+
+function orb(c){const col=`var(--${c.e})`,g='g'+(++uid);
+ return `<svg class="orb" viewBox="0 0 100 100" role="img" aria-label="${c.n}"><defs><radialGradient id="${g}"><stop offset=".35" stop-color="#0c1430"/><stop offset="1" style="stop-color:${col};stop-opacity:.55"/></radialGradient></defs><circle cx="50" cy="50" r="48" fill="url(#${g})"/><g transform="translate(9 9) scale(.82)">${ART[c.id]}</g><circle cx="50" cy="50" r="47.5" fill="none" stroke="${col}" stroke-width="4"/><path d="M16 30Q28 10 52 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".45"/></svg>`}
+let uid=0;
+const tag=e=>`<span style="color:var(--${e})">${EL[e][1]} ${EL[e][0]}</span>`;
+const bonusTxt=p=>Object.entries(p.b).map(([e,v])=>`<div>${tag(e)} +${v}</div>`).join('');
+function el(html){const d=document.createElement('div');d.innerHTML=html.trim();return d.firstChild}
+function cardBtn(html,fn,off){const b=el(`<button class="card">${html}</button>`);b.disabled=!!off;b.onclick=fn;return b}
+const crHtml=c=>`${orb(c)}<b>${c.n}</b>${tag(c.e)}<span class="num">${c.g} G</span>`;
+
+let tab='fuego';
+function menu(){const pick=new Set();
+ app.innerHTML=`<h2>Elige tus 3 criaturas</h2><div class="row tabs" id="t"></div><p id="team" style="text-align:center" aria-live="polite"></p><div class="row" id="r"></div><p class="start"><button class="btn" id="go" disabled></button></p>`;
+ const go=app.querySelector('#go'),box=app.querySelector('#r'),tabs=app.querySelector('#t');
+ const status=()=>{go.disabled=pick.size!==3;go.textContent=pick.size===3?'Empezar batalla':`Elegidas ${pick.size} de 3`;
+  app.querySelector('#team').textContent=pick.size?'Tu equipo: '+[...pick].map(c=>c.n).join(', '):'Puedes mezclar elementos.'};
+ const draw=()=>{box.innerHTML='';[...tabs.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.e===tab));
+  CR.filter(c=>c.e===tab).sort((a,b)=>!!b.unica-!!a.unica).forEach(c=>{const b=cardBtn(crHtml(c)+(c.unica?'<small style="color:var(--gold)">★ Única</small>':''),()=>{pick.has(c)?pick.delete(c):pick.size<3&&pick.add(c);mark();status()});
+   const mark=()=>{b.classList.toggle('sel',pick.has(c));b.setAttribute('aria-pressed',pick.has(c))};mark();box.append(b)})};
+ Object.keys(EL).forEach(e=>{const b=el(`<button class="btn alt" data-e="${e}" style="color:var(--${e})">${EL[e][1]} ${EL[e][0]}</button>`);b.onclick=()=>{tab=e;draw()};tabs.append(b)});
+ draw();status();go.onclick=()=>start([...pick])}
+
+function side(team){return{team,used:new Set(),wins:0,hand:shuffle(Object.keys(AB)).slice(0,3),portals:[]}}
+function start(team){S={me:side(team),cpu:side(shuffle(CR.filter(c=>!team.includes(c))).slice(0,3)),round:0};next()}
+
+function frame(title){app.innerHTML=`<div class="score"><div>Tú<div class="pips">${pips(S.me)}</div></div><b>Ronda ${S.round}</b><div style="text-align:right">Rival<div class="pips">${pips(S.cpu)}</div></div></div>
+ <div class="field"><div id="a"></div><div class="portal" id="p">${S.portal?`<b>Portal ${S.portal.n}</b>${bonusTxt(S.portal)}`:'Portal cerrado'}</div><div id="b"></div></div><div id="zone"><h2 aria-live="polite">${title}</h2></div>`;return app.querySelector('#zone')}
+const pips=s=>'◆'.repeat(s.wins)+'◇'.repeat(3-s.wins);
+const row=z=>{const r=el('<div class="row"></div>');z.append(r);return r};
+
+function next(){S.round++;S.portal=null;S.mine=S.his=null;
+ [S.me,S.cpu].forEach(s=>{if(s.used.size===3)s.used.clear();s.portals=shuffle(PO.filter(p=>s.team.some(c=>p.b[c.e]))).slice(0,3);if(S.round>1&&s.hand.length<4)s.hand.push(rnd(Object.keys(AB)))});
+ if(S.round%2){const z=frame('Elige un portal'),r=row(z);S.me.portals.slice(0,3).forEach(p=>r.append(cardBtn(`<b>${p.n}</b>${bonusTxt(p)}<small>Potencia a: ${S.me.team.filter(c=>p.b[c.e]&&!S.me.used.has(c)).map(c=>c.n).join(', ')||'criaturas que descansan'}</small>`,()=>{S.me.portals.splice(S.me.portals.indexOf(p),1);S.portal=p;chooseOrb()})))}
+ else{const s=S.cpu,score=p=>s.team.filter(c=>!s.used.has(c)).reduce((m,c)=>Math.max(m,p.b[c.e]||0),0);
+  const p=s.portals.slice(0,3).sort((a,b)=>score(b)-score(a))[0];s.portals.splice(s.portals.indexOf(p),1);S.portal=p;chooseOrb()}}
+
+function chooseOrb(){const z=frame(S.round%2?'Elige tu orbe':'El rival abrió un portal. Elige tu orbe'),r=row(z);
+ /* El rival decide antes de ver tu orbe */
+ const free=S.cpu.team.filter(c=>!S.cpu.used.has(c)),val=c=>c.g+(S.portal.b[c.e]||0)+Math.random()*90;
+ S.his=free.map(c=>[val(c),c]).sort((a,b)=>b[0]-a[0])[0][1];
+ S.me.team.forEach(c=>r.append(cardBtn(crHtml(c)+(S.me.used.has(c)?'<small>Descansando</small>':''),()=>{S.mine=c;duel()},S.me.used.has(c))))}
+
+function power(me,c,foe,card){const base=S.portal.b[c.e]||0,parts=[['Base',c.g]];
+ if(base)parts.push(['Portal',base]);if(BEATS[c.e]===foe.e)parts.push(['Elemento',60]);
+ if(card==='impulso')parts.push(['Impulso',100]);if(card==='eco'&&base)parts.push(['Resonancia',base]);
+ return{parts,total:parts.reduce((s,p)=>s+p[1],0)}}
+function show(a,b){const f=(c,p)=>`${orb(c)}<div><b>${c.n}</b></div>${tag(c.e)}<div class="num" style="font-size:2.4rem">${p.total} G</div><small>${p.parts.map(x=>x[0]+' '+x[1]).join(' · ')}</small>`;
+ app.querySelector('#a').innerHTML=f(S.mine,a);app.querySelector('#b').innerHTML=f(S.his,b)}
+
+function cpuCard(mine,his){const h=S.cpu.hand,diff=his.total-mine.total,has=k=>h.includes(k),base=S.portal.b[S.his.e]||0;
+ if(diff>120)return has('escudo')&&Math.random()<.4?'escudo':null;
+ if(diff<0){if(has('impulso')&&diff>-100)return'impulso';if(has('eco')&&base>-diff)return'eco';if(has('furia')&&diff>-180)return'furia';if(has('inver')&&Math.random()<.6)return'inver';if(has('escudo'))return'escudo';return null}
+ return Math.random()<.35?rnd(h.filter(k=>k!=='inver'&&k!=='furia'))||null:null}
+
+function duel(){const z=frame('Juega una carta de poder o pasa'),a=power(S.me,S.mine,S.his),b=power(S.cpu,S.his,S.mine);show(a,b);
+ const his=cpuCard(a,b),r=row(z);
+ S.me.hand.forEach((k,i)=>r.append(cardBtn(`<b>${AB[k][0]}</b><small>${AB[k][1]}</small>`,()=>{S.me.hand.splice(i,1);resolve(k,his)})));
+ const pass=el('<button class="btn alt" style="margin-top:12px">Pasar sin carta</button>');pass.onclick=()=>resolve(null,his);z.append(pass)}
+
+/* Ataques: [nombre, movimiento, dibujo, color] */
+const P={bola:'<circle r="14"/><circle r="7" fill="#fff6c2"/>',pluma:'<path d="M-18 0Q0-12 18 0Q0 12-18 0Z"/><path d="M-18 0H18" stroke="#fff" stroke-width="2"/>',
+llama:'<path d="M0-18Q16 2 10 11Q0 22-10 11Q-16 2 0-18Z"/><circle cy="7" r="5" fill="#ffe14d"/>',cuerno:'<path d="M-18-12Q22-10 18 16Q6-2-18-12Z"/>',
+garra:'<path d="M-18-16L14 18M-6-20L22 10M-22-4L4 22" stroke="currentColor" stroke-width="5" stroke-linecap="round" fill="none"/>',
+tinta:'<circle r="11"/><circle cx="13" cy="-9" r="5"/><circle cx="-12" cy="10" r="4"/>',hielo:'<path d="M0-20L7 0L0 20L-7 0Z"/><path d="M0-12V12" stroke="#fff" stroke-width="2"/>',
+diente:'<path d="M-18-12L-9 12L0-12L9 12L18-12Z" fill="#fff"/>',burbuja:'<circle r="13" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="-4" cy="-4" r="3" fill="#fff"/>',
+rayo:'<path d="M4-22L-10 3H0L-5 22L12-5H2Z"/>',roca:'<path d="M-15-6L-4-16L13-10L16 7L3 16L-13 10Z"/>',aguijon:'<path d="M-16-6L20 0L-16 6L-8 0Z"/>',
+taladro:'<path d="M-16-13L20 0L-16 13Z"/><path d="M-9-10L-2 8M2-7L8 4" stroke="#fff" stroke-width="2"/>',colmillo:'<path d="M-18 8Q4 16 18-16Q0 2-18-2Z" fill="#fff0d0"/>',
+viento:'<path d="M-18 6Q6-22 18 0Q4-8-6 4Q-10 10-18 6Z"/>',estrella:'<path d="M0-18L5-5L18 0L5 5L0 18L-5 5L-18 0L-5-5Z"/>'};
+const ATK=[['Aliento infernal','rayo','bola','#ff6a3d'],['Lluvia de plumas','lluvia','pluma','#ffb02e'],['Kraken: marea negra','orbita','tinta','#7b6cff'],['Lanzas de hielo','abanico','hielo','#cdf4ff'],
+['Avalancha','lluvia','roca','#c9a05a'],['Aguijón venenoso','rayo','aguijon','#b6ff4d'],['Tajo ciclón','abanico','viento','#b9ffe0'],['Zarpazo ráfaga','golpe','garra','#eafff5'],
+['Rastro de ascuas','suelo','llama','#ff7a2a'],['Embestida de magma','carga','cuerno','#ffb02e'],['Fuego zorruno','orbita','llama','#ffc233'],
+['Mordida abisal','golpe','diente','#fff'],['Marea coral','suelo','burbuja','#ff8fb0'],['Pulso lunar','anillos','burbuja','#c9a8ff'],
+['Cornada pétrea','carga','roca','#e0cfae'],['Pisotón ancestral','suelo','colmillo','#fff0d0'],['Taladro profundo','rayo','taladro','#ffcc33'],
+['Alas cortantes','abanico','pluma','#c8ffe8'],['Trueno nocturno','lluvia','rayo','#ffe14d'],['Aurora celeste','anillos','estrella','#fff6c2']];
+ATK[2][0]='Marea de tinta';
+const DESC=['Dispara un chorro de bolas de fuego directo al rival.','Desde lo alto cae una tormenta de plumas encendidas.','Manchas de tinta oscura giran y envuelven al enemigo.','Lanza cuchillas de hielo en abanico que se clavan a la vez.',
+'Rocas enormes se desploman sobre la cabeza del rival.','Dispara una ráfaga de aguijones cargados de veneno.','Medias lunas de viento cortan al rival por varios lados.','Tres zarpazos veloces como el aire golpean de cerca.',
+'Un camino de llamas brota del suelo hasta alcanzar al rival.','Agacha los cuernos y embiste envuelto en lava.','Llamas fantasmales rodean al enemigo y se cierran sobre él.',
+'Sus fauces gigantes muerden al rival una y otra vez.','Burbujas de coral suben desde el suelo y estallan.','Ondas de luz lunar se expanden sobre el enemigo.',
+'Carga con su cuerno de piedra y lo estrella contra el rival.','Pisa tan fuerte que brotan colmillos de la tierra.','Dispara taladros que perforan cualquier defensa.',
+'Sus alas lanzan hojas afiladas en todas direcciones.','Invoca relámpagos que caen desde el cielo nocturno.','Anillos de estrellas brillan y explotan sobre el rival.'];
+let anim=true;
+const press=(z,text)=>new Promise(r=>{const b=el(`<button class="btn">${text}</button>`);b.onclick=()=>{b.remove();r()};z.append(b);b.focus({preventScroll:true})});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function attack(mine){const c=mine?S.mine:S.his,[name,move,shape,color]=ATK[c.id],field=app.querySelector('.field'),z=app.querySelector('#zone'),K=1.7;
+ z.querySelector('h2').textContent=`${c.n} usa ${name}`;
+ let info=z.querySelector('.desc');if(!info){info=el('<p class="desc"></p>');z.querySelector('h2').after(info)}info.textContent=DESC[c.id];
+ await press(z,mine?'¡Atacar!':'Ver ataque del rival');
+ field.scrollIntoView({block:'nearest'});if(!anim)return;
+ const src=field.querySelector(mine?'#a .orb':'#b .orb'),dst=field.querySelector(mine?'#b .orb':'#a .orb'),o=field.getBoundingClientRect();
+ const mid=e=>{const r=e.getBoundingClientRect();return[r.x+r.width/2-o.x,r.y+r.height/2-o.y]},[x1,y1]=mid(src),[x2,y2]=mid(dst),ang=Math.atan2(y2-y1,x2-x1)*180/Math.PI;
+ const tf=(x,y,r=0,k=1)=>`translate(${x}px,${y}px) rotate(${r}deg) scale(${k})`;
+ const temp=(html,frames,opt)=>{const d=el(html);field.append(d);d.animate(frames,{fill:'both',...opt}).finished.then(()=>d.remove())};
+ const fly=(frames,ms,delay)=>temp(`<div class="fx" style="color:${color}"><svg viewBox="-24 -24 48 48" fill="currentColor">${P[shape]}</svg></div>`,frames.map(([t,op=1])=>({transform:t,opacity:op})),{duration:ms*K,delay:delay*K,easing:'ease-in'});
+ const ring=(x,y,delay,from,to,ms)=>temp(`<div class="fx"><i style="border-color:${color};box-shadow:0 0 18px ${color},inset 0 0 18px ${color}"></i></div>`,[{transform:tf(x,y,0,from),opacity:0},{opacity:1,offset:.3},{transform:tf(x,y,0,to),opacity:0}],{duration:ms,delay});
+ /* carga de energía y nombre en grande */
+ temp(`<div class="banner" style="color:${color}">¡${name}!</div>`,[{transform:'scale(.3)',opacity:0},{transform:'scale(1.15)',opacity:1,offset:.2},{transform:'scale(1)',opacity:1,offset:.85},{transform:'scale(1.4)',opacity:0}],{duration:1900});
+ for(let i=0;i<3;i++)ring(x1,y1,i*200,2.4,.6,500);
+ src.animate([{transform:'scale(1)'},{transform:'scale(1.3)',filter:`drop-shadow(0 0 28px ${color}) brightness(1.5)`,offset:.8},{transform:'scale(1)'}],{duration:900});await wait(850);
+ for(let i=0;i<12;i++){const off=(i%5-2)*22;
+ if(move==='rayo')fly([[tf(x1,y1,ang,.5)],[tf(x2,y2+off/5,ang,1.3)]],420,i*55);
+  if(move==='abanico')fly([[tf(x1,y1,ang,.6)],[tf((x1+x2)/2,(y1+y2)/2+off*3,ang+off,1.2)],[tf(x2,y2,ang,1)]],600,i*45);
+  if(move==='lluvia')fly([[tf(x2+off*1.6,y2-150,shape==='roca'?0:90),0],[tf(x2+off*1.2,y2-90,shape==='roca'?90:90)],[tf(x2+off,y2+30,shape==='roca'?240:90),.2]],520,i*60);
+  if(move==='suelo'){const u=i/11;fly([[tf(x1+(x2-x1)*u,y1+80,0,.2),0],[tf(x1+(x2-x1)*u,y1+20,0,1.5)],[tf(x1+(x2-x1)*u,y1+60,0,.5),0]],450,i*65)}
+  if(move==='orbita'){const a=i*30,q=(r,k)=>[x2+Math.cos((a+k)*Math.PI/180)*r,y2+Math.sin((a+k)*Math.PI/180)*r];fly([[tf(x1,y1,0,.4)],[tf(...q(80,0),a,1.1)],[tf(...q(65,120),a+180,1)],[tf(x2,y2,a+360,.4),0]],950,i*30)}
+  if(move==='golpe'&&i<4)fly([[tf(x2+off,y2-10,0,.3),0],[tf(x2+off/2,y2,0,3.2)],[tf(x2+off/2,y2+14,0,3),0]],380,i*170);
+  if(move==='anillos'){if(i<5)fly([[tf(x1,y1,0,.5)],[tf(x2,y2,90,3),.5]],650,i*110);else fly([[tf(x2,y2,0,.4)],[tf(x2+Math.cos(i)*90,y2+Math.sin(i)*90,200,1),0]],450,650)}
+  if(move==='carga'&&i<8)fly([[tf(x2,y2,0,.3),0],[tf(x2,y2,i*45,1)],[tf(x2+Math.cos(i*.8)*100,y2+Math.sin(i*.8)*100,i*90,.8),0]],500,420+i*10)}
+ if(move==='carga')src.animate([{transform:'translate(0,0)'},{transform:`translate(${(x1-x2)*.12}px,${(y1-y2)*.12}px)`,offset:.3},{transform:`translate(${(x2-x1)*.8}px,${(y2-y1)*.8}px) scale(1.3)`,offset:.65},{transform:'translate(0,0)'}],{duration:750*K,easing:'ease-in-out'});
+ await wait(520*K);
+ /* impacto */
+ for(let i=0;i<3;i++)ring(x2,y2,i*130,.3,3,600);
+ temp(`<div class="flash" style="background:${color}"></div>`,[{opacity:.45},{opacity:0}],{duration:450});
+ field.animate([0,-10,9,-7,5,-3,0].map(x=>({transform:`translate(${x}px,${-x/3}px)`})),{duration:500});
+ dst.animate([0,-18,15,-12,8,0].map(x=>({transform:`translateX(${x}px) rotate(${x}deg)`,filter:x?`brightness(2.2) drop-shadow(0 0 22px ${color})`:'none'})),{duration:700});
+ await wait(1100)}
+async function resolve(mk,hk){if(hk)S.cpu.hand.splice(S.cpu.hand.indexOf(hk),1);
+ const me=hk==='escudo'?null:mk,him=mk==='escudo'?null:hk;
+ let a=power(S.me,S.mine,S.his,me),b=power(S.cpu,S.his,S.mine,him);
+ const fa=me==='furia'&&a.total<b.total,fb=him==='furia'&&b.total<a.total;
+ for(const[x,p]of[[fa,a],[fb,b]])if(x){p.parts.push(['Furia',180]);p.total+=180}
+ const flip=(me==='inver')!==(him==='inver');let d=a.total-b.total;if(flip)d=-d;
+ const w=d>0?S.me:d<0?S.cpu:null;if(w)w.wins++;S.me.used.add(S.mine);S.cpu.used.add(S.his);
+ const over=S.me.wins===3||S.cpu.wins===3;
+ const z=frame('¡A combatir!');show(a,b);app.querySelector('.field').scrollIntoView({block:'nearest'});
+ await wait(600);
+ /* el ganador ataca al final */
+ for(const mine of w===S.me?[false,true]:[true,false])await attack(mine);
+ z.querySelector('.desc').remove();await press(z,'Ver resultado');
+ if(w)app.querySelector(w===S.me?'#b':'#a').classList.add('ko');
+ z.querySelector('h2').textContent=over?(S.me.wins===3?'¡Ganaste la batalla!':'El rival ganó la batalla'):w===S.me?'¡Conquistaste el portal!':w?'El rival se queda el portal':'Empate: nadie gana el portal';
+ z.append(el(`<p>Tu carta: ${mk?AB[mk][0]:'ninguna'} · Carta rival: ${hk?AB[hk][0]:'ninguna'}${flip?' · Inversión activa: gana el menor':''}</p>`));
+ const btn=el(`<button class="btn">${over?'Jugar otra vez':'Siguiente ronda'}</button>`);btn.onclick=over?menu:next;z.append(btn)}
+/* === Expansión: Luz, Oscuridad y 15 criaturas por elemento === */
+EL.luz=['Luz','☀'];EL.oscuridad=['Oscuridad','☾'];BEATS.luz='oscuridad';BEATS.oscuridad='luz';
+[['Santuario',{luz:120}],['Eclipse',{oscuridad:120}],['Crepúsculo',{luz:80,oscuridad:80}],['Amanecer',{luz:80,fuego:80}],['Cumbre Sagrada',{luz:80,viento:80}],['Pantano',{oscuridad:80,agua:80}],['Cripta',{oscuridad:80,tierra:80}]].forEach(([n,b])=>PO.push({n,b}));
+P.luna='<path d="M6-18A19 19 0 1 0 18 10A15 15 0 0 1 6-18Z"/>';
+
+/* color principal, sombra, claro, ojos */
+const PAL={fuego:['#ff6a3d','#a82a16','#ffd27a','#ffe14d'],agua:['#35b6ff','#14619e','#cdeeff','#ffffff'],tierra:['#c9a05a','#7a5530','#f0dfb8','#7dfcff'],
+viento:['#5fe0a8','#1f7a5a','#e8fff4','#ffe14d'],luz:['#ffe680','#d29a1c','#fffdf0','#35b6ff'],oscuridad:['#8b5ad6','#3b1f6e','#d9c2ff','#ff4d7a']};
+/* detalle de fondo según elemento */
+const AURA={fuego:'<path d="M8 66Q2 44 18 30Q16 46 26 50ZM92 66Q98 44 82 30Q84 46 74 50ZM50 2Q62 14 52 26Q40 16 50 2Z"/>',
+agua:'<circle cx="12" cy="30" r="6"/><circle cx="88" cy="22" r="8"/><circle cx="90" cy="70" r="4"/><circle cx="9" cy="70" r="3"/>',
+tierra:'<path d="M2 84L14 66L24 84ZM98 84L86 62L76 84ZM8 28l8-8 6 9-8 6ZM80 14l10-4 4 10-9 4Z"/>',
+viento:'<path d="M4 30Q22 14 34 24Q18 22 10 36ZM96 62Q80 92 58 90Q80 84 86 58ZM74 8Q94 14 94 34Q86 18 72 16Z"/>',
+luz:'<path d="M50 0l4 16h-8ZM96 18L82 30l-4-6ZM4 18l14 12 4-6ZM100 60l-16-2 2-7ZM0 60l16-2-2-7Z"/>',
+oscuridad:'<path d="M84 6a14 14 0 1 0 12 20a11 11 0 0 1-12-20ZM10 16l3 7 7 3-7 3-3 7-3-7-7-3 7-3ZM12 68l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/>'};
+const eyes=(x1,x2,y,k,r=4)=>[x1,x2].map(x=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${k}"/><circle cx="${x}" cy="${y}" r="${r*.45}" fill="#140a1c"/>`).join('');
+
+/* 15 siluetas: [dibujo, movimiento, ataque, descripción] */
+const ARCH=[
+[(m,d,l,k)=>`<path d="M18 10L38 30H62L82 10L80 46L94 62L74 66L62 84L50 92L38 84L26 66L6 62L20 46Z" fill="${m}"/><path d="M24 20l2 18 9-7ZM76 20l-2 18-9-7Z" fill="${d}"/><path d="M38 58L50 52L62 58L58 82L50 88L42 82Z" fill="${l}"/><path d="M28 42l18 7-12 5ZM72 42l-18 7 12 5Z" fill="${k}"/><path d="M43 62h14l-7 8Z" fill="#140a1c"/><path d="M42 76l4 6 4-5 4 5 4-6" stroke="${d}" stroke-width="2" fill="none"/>`,'anillos','Aullido','Un aullido en ondas sacude al rival con'],
+[(m,d,l,k)=>`<path d="M26 88Q4 74 28 64Q60 62 62 54Q62 46 46 46Q26 44 30 28" fill="none" stroke="${m}" stroke-width="15" stroke-linecap="round"/><path d="M26 88Q50 96 78 84" fill="none" stroke="${d}" stroke-width="10" stroke-linecap="round"/><path d="M24 30Q22 8 46 10Q68 14 76 28L56 36Q34 44 24 30Z" fill="${m}"/><path d="M28 14L18 2L40 11ZM46 10L50 0L56 14Z" fill="${l}"/>${eyes(42,58,22,k)}<path d="M72 30l12 8 8-4M84 38l2 10" stroke="#ff4d7a" stroke-width="3" fill="none"/><path d="M58 34l3 9 4-10" fill="#fff"/>`,'suelo','Coletazo','Su cola recorre el suelo y golpea con'],
+[(m,d,l,k)=>`<path d="M38 48Q14 40 2 12Q22 26 44 30ZM62 48Q86 40 98 12Q78 26 56 30Z" fill="${d}"/><path d="M40 58Q18 58 8 40Q26 46 44 42ZM60 58Q82 58 92 40Q74 46 56 42Z" fill="${m}"/><path d="M50 60L34 94L50 84L66 94Z" fill="${d}"/><ellipse cx="50" cy="56" rx="15" ry="22" fill="${m}"/><circle cx="50" cy="30" r="15" fill="${l}"/>${eyes(43,57,28,k)}<path d="M44 36h12l-6 11Z" fill="#ff9d1c"/><path d="M42 18l8-14 8 14" fill="${m}"/><path d="M42 62q8 6 16 0M44 70q6 5 12 0" stroke="${l}" stroke-width="2" fill="none"/>`,'lluvia','Plumaje','Plumas afiladas caen del cielo cargadas de'],
+[(m,d,l,k)=>`<path d="M68 50L96 24Q88 50 96 76Z" fill="${d}"/><path d="M34 26Q52 2 68 28ZM40 74Q54 96 64 72Z" fill="${d}"/><path d="M6 52Q20 20 52 24Q72 30 78 50Q70 72 50 76Q20 80 6 52Z" fill="${m}"/><path d="M8 56Q30 62 60 70Q30 84 8 56Z" fill="${l}"/><path d="M6 52L32 56L12 66Z" fill="#3a0a18"/><path d="M9 53l4 5 4-3 4 5 4-2" stroke="#fff" stroke-width="2" fill="none"/>${eyes(30,30,40,k,7)}<path d="M50 36q8 14 0 28M60 38q7 12 0 24" stroke="${d}" stroke-width="3" fill="none"/>`,'golpe','Dentellada','Muerde una y otra vez con furia de'],
+[(m,d,l,k)=>`<path d="M30 52L10 40M28 66L6 68M32 78L16 94M70 52L90 40M72 66L94 68M68 78L84 94" stroke="${d}" stroke-width="5" fill="none"/><ellipse cx="50" cy="62" rx="27" ry="31" fill="${m}"/><path d="M50 40V93" stroke="${d}" stroke-width="3"/><circle cx="39" cy="58" r="5" fill="${l}"/><circle cx="62" cy="72" r="7" fill="${l}"/><path d="M32 36Q50 18 68 36L62 44H38Z" fill="${d}"/><path d="M40 26Q34 6 22 10Q34 14 34 30ZM60 26Q66 6 78 10Q66 14 66 30Z" fill="${l}"/>${eyes(42,58,33,k)}`,'carga','Cornada','Embiste con su caparazón envuelto en'],
+[(m,d,l,k)=>`<path d="M30 46L4 22Q8 48 2 60Q18 54 30 68ZM70 46L96 22Q92 48 98 60Q82 54 70 68Z" fill="${d}"/><path d="M34 30L22 4L46 24ZM66 30L78 4L54 24Z" fill="${l}"/><path d="M36 24H64L72 46L64 58L68 80L50 92L32 80L36 58L28 46Z" fill="${m}"/><path d="M42 62H58L56 84L50 88L44 84Z" fill="${l}"/><path d="M33 38l15 6-11 5ZM67 38l-15 6 11 5Z" fill="${k}"/><circle cx="44" cy="58" r="2" fill="#140a1c"/><circle cx="56" cy="58" r="2" fill="#140a1c"/><path d="M50 20l-6 10h12Z" fill="${d}"/>`,'rayo','Aliento','Exhala un torrente directo de'],
+[(m,d,l,k)=>`<circle cx="24" cy="24" r="14" fill="${m}"/><circle cx="76" cy="24" r="14" fill="${m}"/><circle cx="24" cy="24" r="7" fill="${d}"/><circle cx="76" cy="24" r="7" fill="${d}"/><circle cx="50" cy="54" r="36" fill="${m}"/><ellipse cx="50" cy="70" rx="19" ry="15" fill="${l}"/><ellipse cx="50" cy="62" rx="8" ry="6" fill="#140a1c"/><path d="M50 68v8M42 78q8 6 16 0" stroke="#140a1c" stroke-width="2.5" fill="none"/>${eyes(37,63,46,k,5)}<path d="M28 36l16 5M72 36l-16 5" stroke="${d}" stroke-width="5"/>`,'golpe','Zarpazo','Descarga zarpazos pesados llenos de'],
+[(m,d,l,k)=>`<path d="M34 50L14 28L4 58M34 58L8 60L6 88M38 66L22 78L22 96M66 50L86 28L96 58M66 58L92 60L94 88M62 66L78 78L78 96" stroke="${d}" stroke-width="5" fill="none" stroke-linejoin="round"/><ellipse cx="50" cy="36" rx="24" ry="26" fill="${m}"/><path d="M50 18l10 16-10 18-10-18Z" fill="${l}"/><circle cx="50" cy="68" r="18" fill="${m}"/>${eyes(43,57,66,k,5)}${eyes(35,65,58,k,3)}<path d="M43 80l2 12 5-8M57 80l-2 12-5-8" fill="${l}"/>`,'orbita','Telaraña','Atrapa al rival en un remolino de'],
+[(m,d,l,k)=>`<path d="M36 46Q20 10 2 24Q12 30 8 44Q18 40 20 56Q28 50 38 64ZM64 46Q80 10 98 24Q88 30 92 44Q82 40 80 56Q72 50 62 64Z" fill="${d}"/><path d="M32 40L28 8L46 30ZM68 40L72 8L54 30Z" fill="${m}"/><ellipse cx="50" cy="54" rx="21" ry="28" fill="${m}"/><ellipse cx="50" cy="68" rx="11" ry="13" fill="${l}"/>${eyes(42,58,44,k,5)}<path d="M41 57q9 8 18 0" stroke="#140a1c" stroke-width="2.5" fill="none"/><path d="M44 60l2 7 3-6M56 60l-2 7-3-6" fill="#fff"/><path d="M42 82v10M58 82v10" stroke="${d}" stroke-width="4"/>`,'abanico','Aleteo','Sus alas lanzan cuchillas de'],
+[(m,d,l,k)=>`<path d="M20 96Q22 56 36 50H64Q78 56 80 96Z" fill="${d}"/><path d="M28 30Q28 6 50 6Q72 6 72 30L66 56L50 64L34 56Z" fill="${m}"/><path d="M50 2Q70 0 74 16Q62 8 50 14Z" fill="${l}"/><path d="M32 30H68L62 38H54V54H46V38H38Z" fill="#140a1c"/><circle cx="40" cy="34" r="2.5" fill="${k}"/><circle cx="60" cy="34" r="2.5" fill="${k}"/><path d="M84 8l6 10v48h-12V18Z" fill="${l}"/><path d="M74 66h20M84 66v18" stroke="${m}" stroke-width="5"/><path d="M50 72l10 8-10 12-10-12Z" fill="${l}"/>`,'carga','Estocada','Carga con su espada encendida de'],
+[(m,d,l,k)=>`<path d="M38 34Q14 30 14 4M22 22L6 20M30 30L28 12M62 34Q86 30 86 4M78 22L94 20M70 30L72 12" stroke="${l}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M28 40L6 34L26 56ZM72 40L94 34L74 56Z" fill="${d}"/><path d="M32 30Q50 22 68 30L64 70L56 90H44L36 70Z" fill="${m}"/><path d="M42 68H58L54 88H46Z" fill="${l}"/><ellipse cx="50" cy="78" rx="6" ry="4" fill="#140a1c"/>${eyes(40,60,50,k)}<path d="M50 30l6 9-6 10-6-10Z" fill="${l}"/>`,'anillos','Destello','Sus astas brillan y estallan en ondas de'],
+[(m,d,l,k)=>`<path d="M22 66L4 78L12 92L20 82L28 94L34 76ZM78 66L96 78L88 92L80 82L72 94L66 76Z" fill="${d}"/><ellipse cx="50" cy="62" rx="36" ry="27" fill="${m}"/><circle cx="31" cy="32" r="15" fill="${m}"/><circle cx="69" cy="32" r="15" fill="${m}"/>${eyes(31,69,31,k,9)}<path d="M22 60Q50 82 78 60" stroke="#140a1c" stroke-width="3" fill="none"/><ellipse cx="50" cy="77" rx="20" ry="9" fill="${l}"/><circle cx="26" cy="54" r="3" fill="${d}"/><circle cx="74" cy="54" r="3" fill="${d}"/><circle cx="50" cy="46" r="3" fill="${d}"/>`,'suelo','Salto','Cae con fuerza y hace brotar'],
+[(m,d,l,k)=>`<path d="M20 50Q18 8 50 8Q82 8 80 50L86 92L72 82L62 96L50 82L38 96L28 82L14 92Z" fill="${m}"/><path d="M30 46Q30 20 50 20Q70 20 70 46Q66 64 50 66Q34 64 30 46Z" fill="#160d26"/><path d="M36 38l11 4-8 5ZM64 38l-11 4 8 5Z" fill="${k}"/><path d="M42 56l4-4 4 4 4-4 4 4" stroke="${l}" stroke-width="2" fill="none"/><circle cx="10" cy="58" r="7" fill="${l}"/><circle cx="90" cy="58" r="7" fill="${l}"/><path d="M50 12v8" stroke="${l}" stroke-width="4"/>`,'orbita','Espíritu','Invoca espíritus giratorios de'],
+[(m,d,l,k)=>`<path d="M24 66L6 80M30 74L20 94M76 66L94 80M70 74L80 94" stroke="${d}" stroke-width="6"/><path d="M28 56L14 42M72 56L86 42" stroke="${d}" stroke-width="8"/><path d="M18 46Q-2 34 8 12L14 28L24 10Q36 32 18 46ZM82 46Q102 34 92 12L86 28L76 10Q64 32 82 46Z" fill="${m}"/><ellipse cx="50" cy="66" rx="31" ry="22" fill="${m}"/><path d="M40 46v-14M60 46v-14" stroke="${m}" stroke-width="4"/>${eyes(40,60,30,k,7)}<path d="M36 74q14 8 28 0" stroke="#140a1c" stroke-width="3" fill="none"/><path d="M34 56q16-10 32 0" stroke="${l}" stroke-width="4" fill="none"/>`,'abanico','Tenazas','Abre sus tenazas y dispara'],
+[(m,d,l,k)=>`<path d="M36 44Q16 8 28 4Q44 8 48 42ZM64 44Q84 8 72 4Q56 8 52 42Z" fill="${m}"/><path d="M36 36Q24 12 30 10Q40 14 43 36ZM64 36Q76 12 70 10Q60 14 57 36Z" fill="${l}"/><path d="M18 64Q18 38 50 38Q82 38 82 64L92 72L78 74Q70 92 50 92Q30 92 22 74L8 72Z" fill="${m}"/><ellipse cx="50" cy="76" rx="17" ry="12" fill="${l}"/>${eyes(37,63,60,k,6)}<path d="M45 70h10l-5 6Z" fill="${d}"/><path d="M46 80v8h8v-8" fill="#fff"/><path d="M50 42l5 8-5 7-5-7Z" fill="${d}"/>`,'lluvia','Brinco','Salta y hace llover']];
+
+const NOM={fuego:['Lobo Carbón','Víbora Pira','Cóndor Solfuego','Piraña Ígnea','Escarabajo Forja','Wyvern Caldero','Oso Fogata','Tarántula Brasa','Murciélago Chispa','Caballero Ceniza','Ciervo Candela','Sapo Volcán','Ánima Flama','Cangrejo Lava','Liebre Cometa'],
+agua:['Lobo Marino','Serpiente Ría','Albatros Marea','Barracuda Azur','Escarabajo Rocío','Leviatán','Oso Glaciar','Araña Burbuja','Manta Nocturna','Caballero Coral','Ciervo Escarcha','Rana Lluvia','Ánima Niebla','Cangrejo Perla','Liebre Nevada'],
+tierra:['Coyote Arcilla','Cobra Cantera','Buitre Risco','Pez Fósil','Escarabajo Ámbar','Dragón Cuarzo','Oso Montaña','Araña Cueva','Murciélago Gruta','Caballero Granito','Ciervo Roble','Sapo Fango','Ánima Cripta','Cangrejo Geoda','Conejo Excavador'],
+viento:['Lobo Cierzo','Serpiente Brisa','Águila Vendaval','Pez Volador','Escarabajo Zumbido','Dragón Monzón','Oso Ventisca','Araña Cometa','Murciélago Eco','Caballero Céfiro','Ciervo Susurro','Rana Saltanubes','Ánima Tornado','Cangrejo Silbido','Liebre Veloz'],
+luz:['Lobo Aurora','Serpiente Prisma','Grifo Solar','Pez Destello','Escarabajo Dorado','Dragón Radiante','Oso Celestial','Araña Cristal','Murciélago Albino','Paladín Alba','Ciervo Sagrado','Rana Lucero','Ánima Serafín','Cangrejo Halo','Conejo Estelar'],
+oscuridad:['Lobo Umbrío','Basilisco Noche','Cuervo Eclipse','Pez Abismo','Escarabajo Ónice','Dragón Vacío','Oso Pesadilla','Viuda Sombría','Vampiro Lunar','Caballero Oscuro','Ciervo Espectral','Sapo Maldito','Ánima Penumbra','Cangrejo Tinieblas','Conejo Fantasma']};
+/* sufijo del ataque, fin de la descripción y partícula */
+const ELX={fuego:['de brasas','fuego.','llama'],agua:['de marea','agua helada.','burbuja'],tierra:['de roca','piedra.','roca'],viento:['de vendaval','viento.','viento'],luz:['solar','luz.','estrella'],oscuridad:['sombrío','oscuridad.','luna']};
+const G=[340,380,310,360,390,370,400,320,330,370,350,310,340,360,320];
+Object.keys(NOM).forEach(e=>NOM[e].forEach((n,i)=>{const[draw,move,verb,desc]=ARCH[i],[suf,fin,shape]=ELX[e],[m,d,l,k]=PAL[e];
+ CR.push({id:CR.length,n,e,g:G[i]});ART.push(`<g fill="${m}" opacity=".55">${AURA[e]}</g>`+draw(m,d,l,k));
+ const nombre=(e==='oscuridad'&&['Telaraña','Dentellada','Cornada','Estocada','Tenazas'].includes(verb))?verb+' sombría':verb+' '+suf;
+ ATK.push([nombre,move,shape,m]);DESC.push(`${desc} ${fin}`)}));
+/* === 10 criaturas únicas de Luz y Oscuridad === */
+Object.assign(P,{sol:'<circle r="9"/><path d="M0-22V-13M0 13V22M-22 0H-13M13 0H22M-15-15L-9-9M9 9L15 15M15-15L9-9M-9 9L-15 15" stroke="currentColor" stroke-width="4"/>',
+ojopluma:'<ellipse rx="10" ry="20"/><circle cy="-6" r="7" fill="#1f7fd1"/><circle cy="-6" r="3" fill="#fff"/>',nota:'<path d="M-20 4Q-10-12 0 4T20 4" fill="none" stroke="currentColor" stroke-width="5"/>',
+huella:'<ellipse cy="6" rx="10" ry="9"/><circle cx="-12" cy="-6" r="5"/><circle cy="-12" r="5"/><circle cx="12" cy="-6" r="5"/>',mariposa:'<path d="M0 0Q-22-24-20-2Q-16 8 0 0Q-18 4-10 18Q-2 16 0 0Q2 16 10 18Q18 4 0 0Q16 8 20-2Q22-24 0 0Z"/>',
+colmillos:'<path d="M-18-14Q0-4 18-14L12 14L6-4L0 6L-6-4L-12 14Z"/>',ala:'<path d="M-20 6Q-10-20 20-12Q8-8 10 0Q0-2 0 8Q-8 4-20 6Z"/>',
+iris:'<ellipse rx="18" ry="11"/><circle r="7" fill="#fff"/><circle r="3" fill="#200030"/>',guadana:'<path d="M-4 20L4-14Q-10-24-22-10Q-6-16 2-6Z"/>',garras:'<path d="M-16-18Q4-4 8 20M-4-20Q16-6 20 14M-22-8Q-10 0-8 20" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>'});
+[
+['Esfinge Solar','luz',390,'Juicio del sol','anillos','sol','#ffd84d','El sol de su frente se expande y ciega al rival.',
+`<path d="M20 26Q50 0 80 26L90 76H68L62 56H38L32 76H10Z" fill="#d29a1c"/><path d="M22 36l12-6M18 48l14-5M14 60l18-4M78 36l-12-6M82 48l-14-5M86 60l-18-4" stroke="#2b6fb0" stroke-width="4"/><circle cx="50" cy="46" r="20" fill="#ffe9b0"/><path d="M36 44q6-6 11 0q-6 4-11 0ZM53 44q5-6 11 0q-5 4-11 0Z" fill="#1d3b66"/><path d="M50 46v9M44 60q6 3 12 0" stroke="#8a5a10" stroke-width="2" fill="none"/><circle cx="50" cy="25" r="6" fill="#ff8a2a"/><path d="M20 92V80q10-10 20 0v12ZM60 92V80q10-10 20 0v12Z" fill="#ffe680"/>`],
+['Pavo Real Radiante','luz',350,'Mil ojos de luz','abanico','ojopluma','#7df0c8','Despliega su cola y lanza plumas con ojos brillantes.',
+`<g fill="#ffe680" stroke="#d29a1c">${[-80,-53,-27,0,27,53,80].map(a=>`<g transform="rotate(${a} 50 66)"><ellipse cx="50" cy="30" rx="10" ry="28"/><circle cx="50" cy="16" r="6" fill="#35c2a8"/><circle cx="50" cy="16" r="3" fill="#1f4f9a"/></g>`).join('')}</g><path d="M38 70Q38 56 50 56Q62 56 62 70Q62 88 50 90Q38 88 38 70Z" fill="#2b8fd1"/><circle cx="50" cy="50" r="10" fill="#35b6ff"/><path d="M46 40L42 30M50 40V28M54 40l4-10" stroke="#fffdf0" stroke-width="2"/><circle cx="46" cy="48" r="2" fill="#000"/><circle cx="54" cy="48" r="2" fill="#000"/><path d="M46 53h8l-4 7Z" fill="#ff9d1c"/>`],
+['Ballena Astral','luz',400,'Canto de las estrellas','rayo','nota','#aee8ff','Su canto viaja en ondas de luz que atraviesan todo.',
+`<path d="M8 50Q14 22 48 24Q74 28 78 54L92 40Q90 26 98 22Q100 34 96 40Q102 46 94 56Q84 60 78 66Q62 86 34 78Q10 72 8 50Z" fill="#fff3b0"/><path d="M10 56Q36 62 66 66Q40 86 16 68Z" fill="#fffdf6"/><path d="M20 66l30 7M24 72l24 5" stroke="#d29a1c" stroke-width="2"/><path d="M50 62Q56 84 72 86Q66 72 66 60Z" fill="#e8b93a"/><circle cx="28" cy="46" r="5" fill="#1d3b66"/><circle cx="26" cy="44" r="2" fill="#fff"/><path d="M36 24Q30 8 18 10M36 24Q40 6 52 8" stroke="#aee8ff" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M58 36l2 6 6 2-6 2-2 6-2-6-6-2 6-2ZM44 46l1 4 4 1-4 1-1 4-1-4-4-1 4-1Z" fill="#35b6ff"/>`],
+['León Sol','luz',380,'Rugido dorado','carga','huella','#ffb52e','Salta sobre el rival envuelto en llamaradas de luz.',
+`<path d="M50 2l10 14 18-6-2 19 20 5-13 14 13 16-19 4 3 20-19-5-11 15-11-15-19 5 3-20-19-4 13-16L4 34l20-5-2-19 18 6Z" fill="#e8981c"/><circle cx="50" cy="50" r="28" fill="#ffd84d"/><circle cx="30" cy="28" r="7" fill="#ffd84d"/><circle cx="70" cy="28" r="7" fill="#ffd84d"/><path d="M34 40l12 4-9 4ZM66 40l-12 4 9 4Z" fill="#1d3b66"/><ellipse cx="50" cy="63" rx="15" ry="12" fill="#fff6d8"/><path d="M43 55h14l-7 8Z" fill="#7a3a10"/><path d="M50 63v5q-6 5-10 0M50 68q6 5 10 0" stroke="#7a3a10" stroke-width="2" fill="none"/><path d="M44 71l2 5 2-4M56 71l-2 5-2-4" fill="#fff"/>`],
+['Hada Aurora','luz',310,'Danza de mariposas','orbita','mariposa','#ff9ee0','Mariposas de luz giran alrededor del enemigo.',
+`<path d="M46 46Q10 4 6 30Q4 48 44 54Q14 56 18 78Q30 90 48 62ZM54 46Q90 4 94 30Q96 48 56 54Q86 56 82 78Q70 90 52 62Z" fill="#ffc4ee" opacity=".85"/><path d="M42 48H58L70 86Q50 96 30 86Z" fill="#8fe8ff"/><circle cx="50" cy="34" r="15" fill="#ffe9d0"/><path d="M34 36Q30 14 50 16Q70 14 66 36Q62 24 50 24Q40 30 34 36Z" fill="#ffd84d"/><path d="M41 36q4-4 7 0M52 36q4-4 7 0M45 43q5 4 10 0" stroke="#7a3a5a" stroke-width="2" fill="none"/><path d="M58 56L82 40" stroke="#fffdf0" stroke-width="3"/><path d="M82 30l3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" fill="#fff6a0"/>`],
+['Cerbero','oscuridad',400,'Triple mordida','golpe','colmillos','#ff4d7a','Sus tres cabezas muerden al rival al mismo tiempo.',
+`<path d="M28 96Q24 62 50 62Q76 62 72 96Z" fill="#3b1f6e"/>${[[22,48,-18],[78,48,18],[50,36,0]].map(([x,y,r])=>`<g transform="translate(${x} ${y}) rotate(${r})"><path d="M-18-26L-6-10H6L18-26L18 4L8 22L0 26L-8 22L-18 4Z" fill="#6c3fb8" stroke="#d9c2ff" stroke-width="1.5"/><path d="M-12-3l10 4-7 3ZM12-3L2 1l7 3Z" fill="#ff4d7a"/><path d="M-4 11h8l-4 5Z" fill="#12061f"/><path d="M-6 19l3 4 3-3 3 3 3-4" stroke="#fff" stroke-width="1.5" fill="none"/></g>`).join('')}<path d="M34 72q16 8 32 0" stroke="#ffcc33" stroke-width="4" fill="none"/>`],
+['Gárgola Nocturna','oscuridad',370,'Caída de piedra negra','lluvia','ala','#a99bc9','Se lanza desde las alturas y hace caer fragmentos oscuros.',
+`<path d="M34 44L4 14L8 40L2 44L12 54L8 66L34 62ZM66 44L96 14L92 40L98 44L88 54L92 66L66 62Z" fill="#4a3f66"/><path d="M36 30L22 8Q34 10 44 24ZM64 30L78 8Q66 10 56 24Z" fill="#c9bde0"/><path d="M30 34Q50 16 70 34L66 58L50 68L34 58Z" fill="#8a7ca8"/><path d="M34 38l14 6M66 38l-14 6" stroke="#2a2040" stroke-width="4"/><circle cx="41" cy="46" r="3" fill="#ffcc33"/><circle cx="59" cy="46" r="3" fill="#ffcc33"/><path d="M40 56q10 6 20 0l-4 8-6-3-6 3Z" fill="#2a2040"/><path d="M36 64h28l8 22H60l-4-10-6 14-6-14-4 10H28Z" fill="#6f628c"/><path d="M14 92h72" stroke="#c9bde0" stroke-width="6"/>`],
+['Ojo del Vacío','oscuridad',360,'Mirada abismal','rayo','iris','#d94dff','Clava su mirada y dispara un rayo que paraliza de miedo.',
+`<g fill="none" stroke="#6c3fb8" stroke-width="6" stroke-linecap="round"><path d="M26 32Q4 26 10 8M74 32Q96 26 90 8M22 56Q2 62 8 80M78 56Q98 62 92 80M38 76Q24 86 34 98M62 76Q76 86 66 98M50 20V2"/></g><circle cx="50" cy="50" r="32" fill="#3b1f6e"/><path d="M20 50Q50 16 80 50Q50 84 20 50Z" fill="#f4eaff"/><circle cx="50" cy="50" r="17" fill="#d94dff"/><ellipse cx="50" cy="50" rx="5" ry="15" fill="#12061f"/><circle cx="43" cy="43" r="4" fill="#fff"/><path d="M28 40l-6-8M38 32l-3-9M62 32l3-9M72 40l6-8" stroke="#d9c2ff" stroke-width="3"/>`],
+['Segador Umbral','oscuridad',390,'Guadaña final','abanico','guadana','#b6ffcf','Corta el aire con guadañas fantasmales desde varios ángulos.',
+`<path d="M74 6L66 94" stroke="#8a6a4a" stroke-width="5"/><path d="M74 8Q40-4 14 24Q42 12 72 20Z" fill="#d8e4f0"/><path d="M24 92Q24 30 48 22Q74 28 72 92L62 84L56 96L48 86L40 96L34 84Z" fill="#3b1f6e"/><path d="M32 46Q34 30 48 28Q64 30 64 46Q60 62 48 62Q36 62 32 46Z" fill="#0d0518"/><circle cx="41" cy="44" r="4" fill="#b6ffcf"/><circle cx="55" cy="44" r="4" fill="#b6ffcf"/><circle cx="68" cy="58" r="6" fill="#e8e0d0"/><path d="M48 66v16M40 70h16M42 76h12" stroke="#8b5ad6" stroke-width="3"/>`],
+['Gato Nueve Sombras','oscuridad',330,'Zarpas de sombra','golpe','garras','#c99bff','Aparece desde las sombras y araña antes de que lo vean.',
+`<g fill="none" stroke="#6c3fb8" stroke-width="6" stroke-linecap="round">${[[6,70],[8,48],[14,28],[28,12],[50,6],[72,12],[86,28],[92,48],[94,70]].map(([x,y])=>`<path d="M50 74Q${x} ${y+20} ${x} ${y}"/>`).join('')}</g><path d="M26 42L24 16L42 30Q50 28 58 30L76 16L74 42Q84 72 50 78Q16 72 26 42Z" fill="#1c0d33" stroke="#c99bff" stroke-width="2"/><path d="M32 46Q42 40 46 52Q36 56 32 46ZM68 46Q58 40 54 52Q64 56 68 46Z" fill="#ffe14d"/><path d="M39 45v8M61 45v8" stroke="#000" stroke-width="2.5"/><path d="M46 60h8l-4 5ZM50 65q-4 5-8 2M50 65q4 5 8 2" stroke="#d9c2ff" stroke-width="1.5" fill="#d9c2ff"/><path d="M36 62L18 58M36 66l-16 4M64 62l18-4M64 66l16 4" stroke="#d9c2ff" stroke-width="1"/>`]
+].forEach(([n,e,g,atk,move,shape,color,desc,art])=>{CR.push({id:CR.length,n,e,g,unica:true});ART.push(art);ATK.push([atk,move,shape,color]);DESC.push(desc)});
+menu();
+</script>
